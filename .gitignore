@@ -74,3 +74,9 @@ node_modules/
 *service-account*.json
 *serviceAccount*.json
 application_default_credentials.json
+
+# Firebase debug logs and short-lived CLI auth files
+firebase-debug*.log
+gha-creds-*.json
+functions/.env*
+functions/.secret.local
