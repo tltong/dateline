@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   verify:
-    if: github.event_name == 'workflow_dispatch' || github.event.before == 'deed3f88e8aebf105d98c94db10022c36f8f75c5'
+    if: github.event_name == 'workflow_dispatch' || github.event.before == '6b720831fb6c3c616b36f30339c6ac3e66be10e9'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -62,12 +62,17 @@ jobs:
         working-directory: functions
         run: |
           printf '%s\n' '.gcloudignore' 'node_modules/' 'test/' '.env*' '.secret.local' > .gcloudignore
+          # Refuse to redeploy unless the existing service is already private.
+          url=$(gcloud functions describe datelineHealth --gen2 --region=asia-southeast1 --project=dateline-bb0ff --format='value(serviceConfig.uri)')
+          [[ "$url" == https://* ]]
+          status=$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' "$url")
+          [[ "$status" == 401 || "$status" == 403 ]]
           gcloud functions deploy datelineHealth \
             --gen2 --project=dateline-bb0ff --region=asia-southeast1 \
             --runtime=nodejs22 --source=. --entry-point=datelineHealth --trigger-http \
             --run-service-account=dateline-fn-runtime@dateline-bb0ff.iam.gserviceaccount.com \
             --build-service-account=projects/dateline-bb0ff/serviceAccounts/133153428389-compute@developer.gserviceaccount.com \
-            --max-instances=2 --timeout=10s --no-allow-unauthenticated --quiet
+            --max-instances=2 --timeout=10s --quiet
       - name: Verify deployment state
         run: |
           state=$(gcloud functions describe datelineHealth --gen2 --region=asia-southeast1 --project=dateline-bb0ff --format='value(state)')
