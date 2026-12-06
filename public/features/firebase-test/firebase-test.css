@@ -25,3 +25,6 @@
 .firebase-test-private a { color: #185d91; font-weight: 600; }
 .firebase-test-private p { margin: 5px 0 0; }
 @media (max-width: 440px) { .firebase-test { margin-inline: 12px; } }
+.firebase-test h3 { margin: 0 0 8px; }
+.firebase-test-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
+.firebase-test-private + .firebase-test-private { margin-top: 12px; }

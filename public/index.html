@@ -7,6 +7,7 @@
 
     <link rel="stylesheet" href="/features/firebase-test/firebase-test.css">
     <script type="module" src="/features/firebase-test/firebase-test.mjs"></script>
+    <script type="module" src="/features/firebase-test/firestore-test.mjs"></script>
 
     <style media="screen">
       body { background: #ECEFF1; color: rgba(0,0,0,0.87); font-family: Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; }
@@ -34,6 +35,16 @@
       <button type="button" id="run-firebase-test" disabled>Run Firebase test</button>
       <p id="firebase-test-status" role="status">Ready to test.</p>
       <noscript>Enable JavaScript to run the test.</noscript>
+      <div class="firebase-test-private">
+        <h3>Firestore write and read-back</h3>
+        <p>Approved operators can write a random test value, read it back from Firestore, and delete it. This uses a separate diagnostics database.</p>
+        <div class="firebase-test-actions">
+          <button type="button" id="firestore-sign-in" disabled>Sign in with Google</button>
+          <button type="button" id="run-firestore-test" disabled>Run Firestore test</button>
+          <button type="button" id="firestore-sign-out" disabled>Sign out</button>
+        </div>
+        <p id="firestore-test-status" role="status">Loading Firestore test…</p>
+      </div>
       <div class="firebase-test-private">
         <a href="https://asia-southeast1-dateline-bb0ff.cloudfunctions.net/datelineHealth" target="_blank" rel="noopener noreferrer">Check the private Cloud Function in a new tab</a>
         <p>A 401 or 403 response is expected without authorization. That checks access protection, not whether the function can run an authorized request.</p>

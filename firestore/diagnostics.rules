@@ -1,0 +1,24 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOperator(uid) {
+      return request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && get(/databases/$(database)/documents/diagnosticOperators/$(uid)).data.enabled == true;
+    }
+
+    match /diagnosticChecks/{uid}/attempts/{nonce} {
+      allow create: if isOperator(uid)
+        && nonce.matches('^[0-9a-f-]{36}$')
+        && request.resource.data.keys().hasAll(['nonce', 'expiresAt'])
+        && request.resource.data.keys().hasOnly(['nonce', 'expiresAt'])
+        && request.resource.data.nonce == nonce
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt < request.time + duration.value(30, 'm');
+      allow get, delete: if isOperator(uid);
+    }
+  }
+}

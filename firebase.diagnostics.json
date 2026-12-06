@@ -1,0 +1,8 @@
+{
+  "firestore": [
+    {
+      "database": "dateline-diagnostics",
+      "rules": "firestore/diagnostics.rules"
+    }
+  ]
+}
