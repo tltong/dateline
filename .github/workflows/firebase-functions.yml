@@ -1,12 +1,17 @@
 name: Deploy Dateline Cloud Functions
 on:
   workflow_dispatch:
+  # Bootstrap only: after the first release, deployments are manual.
+  push:
+    branches: [main]
+    paths: ['.github/workflows/firebase-functions.yml']
 
 permissions:
   contents: read
 
 jobs:
   verify:
+    if: github.event_name == 'workflow_dispatch' || github.event.before == '5a7f51a890ab1e2125afd86a0139bcdf538080ef'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
