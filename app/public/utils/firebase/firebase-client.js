@@ -5,7 +5,7 @@ import {getStorage,connectStorageEmulator,ref,uploadBytes} from 'https://www.gst
 import {useEmulators,firebaseConfig} from './firebase-config.js';
 export {useEmulators};
 export function createClient(){
- if(!firebaseConfig)throw new Error('This draft is not configured for hosted use. Start the Firebase emulators locally.');
+ if(!firebaseConfig)throw new Error('This Dateline release is not configured for hosted use.');
  const app=initializeApp(firebaseConfig),auth=getAuth(app),functions=getFunctions(app,'asia-southeast1'),storage=getStorage(app);
  if(useEmulators){connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});connectFunctionsEmulator(functions,'127.0.0.1',5001);connectStorageEmulator(storage,'127.0.0.1',9199);}
  return {auth,observe:fn=>onAuthStateChanged(auth,fn),register:(e,p)=>createUserWithEmailAndPassword(auth,e,p),signIn:(e,p)=>signInWithEmailAndPassword(auth,e,p),google:()=>signInWithPopup(auth,new GoogleAuthProvider()),out:()=>signOut(auth),

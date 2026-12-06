@@ -7,3 +7,6 @@ firebase-debug*.log
 .DS_Store
 
 firestore-debug.log
+
+# Generated only by an approved hosted release
+/public/dateline-release.json

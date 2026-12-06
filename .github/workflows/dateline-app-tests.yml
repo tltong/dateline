@@ -26,6 +26,6 @@ jobs:
           java-version: '21'
       - run: npm ci --prefix functions
       - run: npm test --prefix functions
-      - run: node --test scripts/pages.test.mjs
+      - run: node --test scripts/*.test.mjs
       - run: find public -name '*.js' -exec sh -c 'node --input-type=module --check < "$1"' _ {} \;
       - run: npx --yes firebase-tools@15.38.1 emulators:exec --project demo-instadate2 --only auth,firestore,storage 'node scripts/emulator-smoke.mjs --direct'

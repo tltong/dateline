@@ -20,7 +20,7 @@ From `app/`, use Node.js 22 and Java 21:
 
     npm ci --prefix functions
     npm test --prefix functions
-    node --test scripts/pages.test.mjs
+    node --test scripts/*.test.mjs
     npx --yes firebase-tools@15.38.1 emulators:exec --project demo-instadate2 --only auth,firestore,storage 'node scripts/emulator-smoke.mjs --direct'
 
 To use the web app locally, run `npx --yes firebase-tools@15.38.1 emulators:start --project demo-instadate2` and open http://localhost:5000.
@@ -31,9 +31,11 @@ Use only invented accounts and the supplied demo venue and wallet credits.
 1. Use a separate staging Firebase project to exercise email/password and Google sign-in,
    Storage uploads, and callable Functions end to end. Keep Dateline Hosting at its
    current URL until the staging checks pass.
-2. Wire hosted browser configuration at runtime, using the target Hosting site's
-   Firebase configuration rather than compiling a production API key into the code.
-   Keep the demo wallet credit and demo venue strictly emulator-only.
+2. The hosted client reads `/__/firebase/init.json` at runtime only when a release
+   generates `/dateline-release.json` with `enabled: true` and the expected
+   `firebaseProject`. The release file is intentionally absent from source.
+   Do not enable the release file before the app Functions, Auth and Storage
+   are ready. Demo wallet credit and demo venues remain emulator-only.
 3. Review the app rules and indexes against each target before any rules deployment.
    Do not merge the app rules with, or deploy them over, the named diagnostics database.
    Confirm the required Storage bucket, lifecycle job, moderation controls and
@@ -44,3 +46,21 @@ Use only invented accounts and the supplied demo venue and wallet credits.
 5. Switch Hosting only after the app is reachable and verified on staging. Preserve a
    separate route for the current diagnostics page and keep the prior Hosting version
    available for rollback. Live payments stay disabled pending provider approval.
+
+## Read-only production preflight
+
+From an authorized Dateline Google Cloud Shell, these commands list names and
+status only. They do not display the secret value or change the project:
+
+```bash
+gcloud secrets versions list PLACES_API_KEY --project=dateline-bb0ff --filter='state=ENABLED' --format='table(name,state)'
+gcloud services list --enabled --project=dateline-bb0ff --filter='config.name=places.googleapis.com' --format='value(config.name)'
+```
+
+If the Places secret is missing, provision a Dateline-scoped server key for
+Places API (New) in Secret Manager, not in GitHub or a message. Do not reuse a
+secret from another project without explicit approval. Production date
+acceptance and confirmation each require a token, while the present draft
+intentionally has neither purchases nor any live way to issue test credits.
+Resolve how approved beta users receive credits before advertising a working
+date flow; do not turn on live checkout to solve that.
