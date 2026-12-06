@@ -1,0 +1,31 @@
+name: Dateline app tests
+on:
+  push:
+    paths: ['app/**', '.github/workflows/dateline-app-tests.yml']
+  pull_request:
+    paths: ['app/**', '.github/workflows/dateline-app-tests.yml']
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: app
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: app/functions/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci --prefix functions
+      - run: npm test --prefix functions
+      - run: node --test scripts/pages.test.mjs
+      - run: find public -name '*.js' -exec sh -c 'node --input-type=module --check < "$1"' _ {} \;
+      - run: npx --yes firebase-tools@15.38.1 emulators:exec --project demo-instadate2 --only auth,firestore,storage 'node scripts/emulator-smoke.mjs --direct'
