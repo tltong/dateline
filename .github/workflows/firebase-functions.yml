@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   verify:
-    if: github.event_name == 'workflow_dispatch' || github.event.before == '5a7f51a890ab1e2125afd86a0139bcdf538080ef'
+    if: github.event_name == 'workflow_dispatch' || github.event.before == 'deed3f88e8aebf105d98c94db10022c36f8f75c5'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -57,8 +57,17 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.DATELINE_FUNCTIONS_WIF_PROVIDER }}
           service_account: dateline-fn-deployer@dateline-bb0ff.iam.gserviceaccount.com
-      - run: npx --yes firebase-tools@15.38.1 deploy --only functions:datelineHealth --project dateline-bb0ff --non-interactive
       - uses: google-github-actions/setup-gcloud@v3
+      - name: Deploy the private health function
+        working-directory: functions
+        run: |
+          printf '%s\n' '.gcloudignore' 'node_modules/' 'test/' '.env*' '.secret.local' > .gcloudignore
+          gcloud functions deploy datelineHealth \
+            --gen2 --project=dateline-bb0ff --region=asia-southeast1 \
+            --runtime=nodejs22 --source=. --entry-point=datelineHealth --trigger-http \
+            --run-service-account=dateline-fn-runtime@dateline-bb0ff.iam.gserviceaccount.com \
+            --build-service-account=projects/dateline-bb0ff/serviceAccounts/133153428389-compute@developer.gserviceaccount.com \
+            --max-instances=2 --timeout=10s --no-allow-unauthenticated --quiet
       - name: Verify deployment state
         run: |
           state=$(gcloud functions describe datelineHealth --gen2 --region=asia-southeast1 --project=dateline-bb0ff --format='value(state)')
