@@ -44,7 +44,18 @@ if ! gcloud iam service-accounts describe "$RUNTIME" --project="$PROJECT" >/dev/
 fi
 MEMBER="serviceAccount:$RUNTIME"
 DB_CONDITION="expression=resource.name=='projects/$PROJECT/databases/(default)',title=dateline_default_database"
-gcloud projects add-iam-policy-binding "$PROJECT" --member="$MEMBER" --role=roles/datastore.user --condition="$DB_CONDITION" --quiet >/dev/null
+bind_database() {
+  local delay output
+  for delay in 2 4 8 16 32 0; do
+    if output=$(gcloud projects add-iam-policy-binding "$PROJECT" --member="$MEMBER" --role=roles/datastore.user --condition="$DB_CONDITION" --quiet 2>&1); then return 0; fi
+    if [[ "$delay" == 0 || "$output" != *"Service account $RUNTIME does not exist"* ]]; then
+      printf '%s\n' "$output" >&2; return 1
+    fi
+    printf 'Waiting %s seconds for the runtime identity to propagate.\n' "$delay"
+    sleep "$delay"
+  done
+}
+bind_database
 gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" --member="$MEMBER" --role=roles/storage.objectViewer --quiet >/dev/null
 gcloud secrets add-iam-policy-binding PLACES_API_KEY --project="$PROJECT" --member="$MEMBER" --role=roles/secretmanager.secretAccessor --condition=None --quiet >/dev/null
 # Only the current account-deletion use case needs this Auth admin permission.
