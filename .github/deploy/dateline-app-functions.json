@@ -1,7 +1,10 @@
 {
-  "mode": "release",
+  "mode": "verify",
   "functions": [
-    "getMyPaymentStatus"
+    "getMyOnboarding",
+    "getMyPaymentStatus",
+    "stripeWebhook",
+    "advanceDateLifecycle"
   ],
-  "request": "One-time canary redeploy of the existing, already released wallet status source"
+  "request": "Default to verification; a release requires an explicit request on main"
 }
