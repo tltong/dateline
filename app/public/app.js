@@ -3,7 +3,7 @@ import {renderNewDate,renderEditDate,renderMyDates} from './features/dating/date
 import {renderDiscovery,renderDatePreview} from './features/dating/date_discovery/date_discovery_module.js';
 import {renderInteractions,renderDateDetails,renderGuestProfile} from './features/dating/date_lifecycle/date_lifecycle_module.js';
 import {renderChat} from './features/chat/chat_module.js';
-import {renderWallet} from './features/payments/token_wallet/token_wallet_module.js';
+import {renderWallet,tokenWalletContext,safeCheckoutUrl} from './features/payments/token_wallet/token_wallet_module.js';
 import {renderInbox} from './features/notifications/notifications_module.js';
 import {renderBlock,renderAdmin} from './features/safety/safety_module.js';
 import {createClient,useEmulators} from './utils/firebase/firebase-client.js';
@@ -137,6 +137,14 @@ async function click(b){
  if(a==='chat')return screen('chat',{date:ctx.date,guestId:b.dataset.guest});
  if(a==='older')return screen('chat',{...ctx,before:JSON.parse(b.dataset.cursor)});
  if(a==='seed'){await call('seedMyTestTokens',{requestId:rid()});return render();}
+ if(a==='refreshWallet')return render();
+ if(a==='buyTestTokens'){
+   const r=await call('startTokenPurchase',{packId:b.dataset.pack,requestId:b.dataset.requestId??=rid(),
+    ...(ctx.dateId?{dateId:ctx.dateId}:{}),...(ctx.guestId?{guestId:ctx.guestId}:{})});
+   const url=safeCheckoutUrl(r.url);
+   if(!r.sandbox||!url)throw new Error('Stripe sandbox checkout is unavailable.');
+   return location.assign(url);
+ }
  if(a==='tick'){await call('tickDemoDates');return render();}
  if(a==='markAll'){await call('markAllNotificationsRead');return render();}
  if(a==='notice'){await call('markNotificationRead',{notificationId:b.dataset.id});return screen('dateDetail',{dateId:b.dataset.date});}

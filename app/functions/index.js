@@ -12,12 +12,23 @@ const life=require('./features/dating/date_lifecycle/date_lifecycle_module').fea
 const places=require('./features/dating/venues/venues_module').feature(store,clock);
 const discovery=require('./features/dating/date_discovery/date_discovery_module').feature(store,clock);
 const {createReverseGeocoder}=require('./utils/location/reverse_geocode');
+const demo=()=>process.env.FUNCTIONS_EMULATOR==='true'&&/^demo-/.test(process.env.GCLOUD_PROJECT??'');
+const stripeTestKey=defineSecret('STRIPE_TEST_SECRET_KEY');
+const stripeEnabled=uid=>!demo()&&(process.env.DATELINE_STRIPE_TEST_UIDS??'').split(',').includes(uid);
+const stripeTest=require('./features/payments/token_wallet/application/stripe_test_checkout').feature({
+  store,clock,enabled:stripeEnabled,stripe:()=>{
+    const key=stripeTestKey.value();
+    need(/^(sk|rk)_test_/.test(key),'failed-precondition','Use a Stripe sandbox key.');
+    return new (require('stripe'))(key,{maxNetworkRetries:1,timeout:12000});
+  }
+});
 const endpoints={
   ...require('./features/accounts/profile_management/profile_location').feature(store,createReverseGeocoder(),clock),
   ...accounts.feature(store,media,clock),
   ...require('./features/dating/date_objects/date_objects_module').feature(store,places,media,life,clock,discovery),
   listDiscoverableDates:discovery.listDiscoverableDates,getDiscoverableDate:discovery.getDiscoverableDate,getDiscoveryHostProfile:discovery.getDiscoveryHostProfile,
-  ...require('./features/payments/token_wallet/token_wallet_module').feature(store,clock),
+  ...require('./features/payments/token_wallet/token_wallet_module').feature(store,clock,stripeEnabled),
+  startTokenPurchase:stripeTest.startTokenPurchase,getMyPaymentStatus:stripeTest.getMyPaymentStatus,
   ...require('./features/chat/chat_module').feature(store,media,clock),
   ...require('./features/notifications/notifications_module').feature(store,clock),
   ...require('./features/safety/safety_module').feature(store,life,auth,clock),
@@ -26,7 +37,6 @@ const endpoints={
   acceptApplicant:life.acceptApplicant,declineAcceptance:life.declineAcceptance,confirmDate:life.confirmDate,
   async tickDemoDates(_u,_x,a){need(demo()&&a.admin,'permission-denied','Emulator admin only.');return life.advanceDue();}
 };
-const demo=()=>process.env.FUNCTIONS_EMULATOR==='true'&&/^demo-/.test(process.env.GCLOUD_PROJECT??'');
 if (!demo()) setGlobalOptions({serviceAccount:defineString('DATELINE_RUNTIME_ACCOUNT')});
 const placesKey=defineSecret('PLACES_API_KEY');
 const geocodingKey=defineSecret('GEOCODING_API_KEY');
@@ -36,7 +46,8 @@ const recover=new Set(['getMyOnboarding','previewDeleteAccount','deleteMyAccount
 for (const [name,handle] of Object.entries(endpoints)) {
  exports[name]=onCall({region:'asia-southeast1',maxInstances:10,
    ...(!demo()&&withPlaces.has(name)?{secrets:[placesKey]}:{}),
-   ...(!demo()&&name==='suggestProfileLocation'?{secrets:[geocodingKey]}:{})},async r=>{
+   ...(!demo()&&name==='suggestProfileLocation'?{secrets:[geocodingKey]}:{}),
+   ...(!demo()&&name==='startTokenPurchase'?{secrets:[stripeTestKey]}:{})},async r=>{
    if(!r.auth?.uid)throw new HttpsError('unauthenticated','Sign in first.');
    if((name==='seedMyTestTokens'||name==='tickDemoDates')&&!demo())throw new HttpsError('permission-denied','Emulator only.');
    const data=r.data??{};
@@ -49,7 +60,7 @@ for (const [name,handle] of Object.entries(endpoints)) {
      }
      return await handle(r.auth.uid,data,actor)??null;
    }catch(e){
-     if(e instanceof AppError)throw new HttpsError(e.code,e.message);
+     if(e instanceof AppError)throw new HttpsError(e.code,e.message,e.details);
      logger.error('Request failed',{name,errorType:e?.name??'unknown',code:e?.code??null});
      throw new HttpsError('internal','Could not complete this action.');
    }
@@ -57,7 +68,7 @@ for (const [name,handle] of Object.entries(endpoints)) {
 }
 exports.advanceDateLifecycle=onSchedule({schedule:'every 1 minutes',region:'asia-southeast1',timeZone:'UTC',maxInstances:1},()=>life.advanceDue());
 
-// Same URL as the paused bootstrap. No checkout or token fulfilment.
+// Same URL as the paused bootstrap. Only verified sandbox sessions may fulfil sandbox orders.
 exports.stripeWebhook=onRequest({region:'asia-southeast1',invoker:'public',cors:false,
   timeoutSeconds:10,maxInstances:2,...(!demo()?{secrets:[stripeTestWebhookSecret]}:{})},
-  require('./features/payments/stripe_webhook/sandbox').createHandler());
+  require('./features/payments/stripe_webhook/sandbox').createHandler({fulfill:stripeTest.fulfill}));

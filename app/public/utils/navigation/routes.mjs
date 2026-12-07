@@ -35,6 +35,11 @@ export function pageHref(view,context={}){
  if(context.before&&identifier(context.before.id)&&stamp(context.before.at)!==null){
    p.set('beforeId',context.before.id);p.set('beforeAt',context.before.at);
  }
+ if(view==='wallet'){
+  if(identifier(context.orderId))p.set('orderId',context.orderId);
+  if(['success','cancel'].includes(context.checkout))p.set('checkout',context.checkout);
+  if(context.needTokens===true)p.set('needTokens','1');
+ }
  if(view==='discover'&&context.filters)for(const k of filters){const v=text(context.filters[k]);if(v)p.set(k,v);}
  return path+(p.size?'?'+p.toString():'');
 }
@@ -48,6 +53,12 @@ export function readRoute(href){
  const at=url.searchParams.get('beforeAt');
  if(before)ctx.before=before;
  if(beforeId&&at!==null&&stamp(Number(at))!==null)ctx.before={id:beforeId,at:Number(at)};
+ if(view==='wallet'){
+   const order=identifier(url.searchParams.get('orderId')),checkout=url.searchParams.get('checkout');
+   if(order)ctx.orderId=order;
+   if(['success','cancel'].includes(checkout))ctx.checkout=checkout;
+   if(url.searchParams.get('needTokens')==='1')ctx.needTokens=true;
+ }
  if(view==='discover'){
    const values=Object.fromEntries(filters.map(k=>[k,text(url.searchParams.get(k))]).filter(([,v])=>v));
    if(Object.keys(values).length){

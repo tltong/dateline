@@ -176,3 +176,50 @@ test('onboarding and profile edits accept only Malaysia and Singapore',async()=>
  await assert.rejects(h.a.updateMyProfile('host',{profile:{...old,country:'TH'}}),{code:'invalid-argument'});
  assert.equal((await h.a.updateMyProfile('host',{profile:{...old,country:'SG'}})).draft.country,'SG');
 });
+test('host and guest can top up through matched sandbox sessions, then accept and confirm exactly once',async()=>{
+ const h=await setup({withoutTokens:['host','guest']}),dateId=await h.create();
+ const {feature}=require('../features/payments/token_wallet/application/stripe_test_checkout');
+ const sessions=new Map();let lastParams;
+ const billing=feature({store:h.db,clock:h.clock,enabled:u=>['host','guest','incomplete'].includes(u),
+  stripe:()=>({checkout:{sessions:{create:async(params,{idempotencyKey})=>{
+   lastParams=params;
+   if(!sessions.has(idempotencyKey))sessions.set(idempotencyKey,{id:'cs_test_'+sessions.size,livemode:false,
+     url:'https://checkout.stripe.com/c/pay/cs_test_'+sessions.size,mode:'payment',status:'complete',
+     payment_status:'paid',currency:'usd',amount_total:params.line_items[0].price_data.unit_amount,
+     client_reference_id:params.client_reference_id,metadata:params.metadata});
+   return sessions.get(idempotencyKey);
+  }}}})
+ });
+ const pack={packId:'one',dateId,guestId:'guest'};
+ await h.user('incomplete',{},1990,false);
+ await assert.rejects(billing.startTokenPurchase('guest2',{...pack,requestId:'not_allowed'}),{code:'permission-denied'});
+ await assert.rejects(billing.startTokenPurchase('incomplete',{...pack,requestId:'incomplete'}),{code:'failed-precondition'});
+ await h.run('applyForDate','guest',dateId);
+ const insufficient={code:'failed-precondition',details:{reason:'insufficient_tokens'}};
+ await assert.rejects(h.run('acceptApplicant','host',dateId,{guestId:'guest'}),insufficient);
+ const order=await billing.startTokenPurchase('host',{...pack,requestId:'order_host'});
+ assert.deepEqual(await billing.startTokenPurchase('host',{...pack,requestId:'order_host'}),order);
+ assert.equal(sessions.size,1);
+ assert.deepEqual(lastParams.allowed_payment_method_types,['card','link']);
+ assert.equal(new URL(lastParams.success_url).searchParams.get('dateId'),dateId);
+ assert.equal(new URL(lastParams.cancel_url).searchParams.get('checkout'),'cancel');
+ assert.equal((await billing.getMyPaymentStatus('host',{orderId:order.orderId})).status,'pending');
+ await assert.rejects(billing.getMyPaymentStatus('guest',{orderId:order.orderId}),{code:'not-found'});
+ const hostSession=[...sessions.values()][0];
+ assert.equal(await billing.fulfill({...hostSession,amount_total:151}),'ignored_test_event');
+ assert.equal(await billing.fulfill({...hostSession,id:'cs_test_wrong'}),'ignored_test_event');
+ assert.equal(await billing.fulfill({...hostSession,payment_status:'unpaid'}),'test_payment_not_paid');
+ assert.equal(await billing.fulfill({...hostSession,livemode:true}),'test_payment_not_paid');
+ assert.equal(await h.bal('host'),0);
+ assert.equal(await billing.fulfill(hostSession),'test_tokens_credited');
+ assert.equal(await billing.fulfill(hostSession),'test_tokens_already_credited');
+ assert.equal(await h.bal('host'),1);
+ await h.run('acceptApplicant','host',dateId,{guestId:'guest'});
+ await assert.rejects(h.run('confirmDate','guest',dateId),insufficient);
+ const guestOrder=await billing.startTokenPurchase('guest',{packId:'one',dateId,requestId:'order_guest'});
+ assert.equal(await billing.fulfill([...sessions.values()][1]),'test_tokens_credited');
+ assert.equal((await billing.getMyPaymentStatus('guest',guestOrder)).status,'credited');
+ await h.run('confirmDate','guest',dateId);
+ assert.equal((await h.db.get(P.datePath(dateId))).state,'confirmed');
+ assert.equal(await h.bal('host'),0);assert.equal(await h.bal('guest'),0);
+});

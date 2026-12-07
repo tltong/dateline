@@ -1,6 +1,6 @@
 'use strict';
 const {need,id}=require('../../../../shared/errors');
-const {accounts,requireEligible}=require('../../../accounts/onboarding/onboarding_module');
+const {accounts,eligible,requireEligible}=require('../../../accounts/onboarding/onboarding_module');
 const packs=[{id:'one',tokens:1,currency:'USD',amountMinor:150},{id:'five',tokens:5,currency:'USD',amountMinor:500},
 {id:'twelve',tokens:12,currency:'USD',amountMinor:1000},{id:'nineteen',tokens:19,currency:'USD',amountMinor:1500}].map(x=>({...x,active:true}));
 const {wallet,entries,packDoc}=require('../infrastructure/token_wallet_repository');
@@ -8,13 +8,18 @@ async function move(t,u,key,amount,reason,dateId,now){
  const p=entries(u)+'/'+id(key);
  if(await t.get(p))return false;
  const w=await t.get(wallet(u)),balance=(w?.balance??0)+amount;
- need(balance>=0,'failed-precondition','Not enough tokens.');
+ need(balance>=0,'failed-precondition','Not enough tokens.',{reason:'insufficient_tokens'});
  t.set(wallet(u),{balance,updatedAt:now});t.set(p,{amount,reason,dateId:dateId??null,at:now});return true;
 }
-function feature(store,clock){
+const requireEligibleForPurchase=(a,now)=>eligible(a,now)&&a.complete===true;
+function feature(store,clock,testCheckoutEnabled=()=>false){
  return {
    listTokenPacks:async u=>{requireEligible(await store.get(accounts(u)),clock());return (await store.get(packDoc))?.packs.filter(p=>p.active)??packs;},
-   getMyTokenWallet:async u=>({balance:(await store.get(wallet(u)))?.balance??0,liveCheckout:false}),
+   getMyTokenWallet:async u=>{
+     const a=await store.get(accounts(u));
+     return {balance:(await store.get(wallet(u)))?.balance??0,liveCheckout:false,
+       testCheckout:testCheckoutEnabled(u)&&requireEligibleForPurchase(a,clock())};
+   },
    listMyTokenTransactions:async u=>store.list(entries(u),{order:[['at','desc']],limit:50}),
    startTokenPurchase:async()=>need(false,'failed-precondition','Live checkout is disabled pending provider approval.'),
    getMyPaymentStatus:async()=>({liveCheckout:false}),
@@ -34,4 +39,4 @@ function feature(store,clock){
    }
  };
 }
-module.exports={move,feature,wallet};
+module.exports={move,feature,wallet,defaultPacks:packs};
