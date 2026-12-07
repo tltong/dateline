@@ -1,5 +1,5 @@
 'use strict';
-const {onCall,HttpsError}=require('firebase-functions/v2/https');
+const {onCall,onRequest,HttpsError}=require('firebase-functions/v2/https');
 const {onSchedule}=require('firebase-functions/v2/scheduler');
 const {setGlobalOptions}=require('firebase-functions/v2');
 const {defineSecret,defineString}=require('firebase-functions/params');
@@ -55,3 +55,7 @@ for (const [name,handle] of Object.entries(endpoints)) {
  });
 }
 exports.advanceDateLifecycle=onSchedule({schedule:'every 1 minutes',region:'asia-southeast1',timeZone:'UTC',maxInstances:1},()=>life.advanceDue());
+
+// Stable destination for Stripe sandbox setup. Deliberately processes no events.
+exports.stripeWebhook=onRequest({region:'asia-southeast1',invoker:'public',cors:false,
+  timeoutSeconds:10,maxInstances:2},require('./features/payments/stripe_webhook/bootstrap').handle);
