@@ -64,3 +64,19 @@ acceptance and confirmation each require a token, while the present draft
 intentionally has neither purchases nor any live way to issue test credits.
 Resolve how approved beta users receive credits before advertising a working
 date flow; do not turn on live checkout to solve that.
+
+## First backend deployment (independent of Hosting)
+
+From this branch in your Dateline Google Cloud Shell, run
+`bash scripts/deploy-dateline-app-backend.sh` for a read-only preflight, then
+`bash scripts/deploy-dateline-app-backend.sh --apply` to set up and deploy the
+app backend. The apply step requires project-admin permissions for initial IAM
+setup and Firebase CLI access (use `npx --yes firebase-tools@15.38.1 login --no-localhost`
+only if the CLI cannot already access Dateline). It uses a separate limited
+runtime and deploys only the app Functions, default Firestore indexes, and
+Storage rules. It does not deploy Hosting, Firestore rules, or diagnostics.
+No credential file is generated.
+
+Public cutover still requires end-to-end tests, including a real Places lookup
+and the token-funded date flow with approved testers. The release marker is not
+created by the backend script.

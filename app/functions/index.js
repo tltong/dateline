@@ -1,7 +1,8 @@
 'use strict';
 const {onCall,HttpsError}=require('firebase-functions/v2/https');
 const {onSchedule}=require('firebase-functions/v2/scheduler');
-const {defineSecret}=require('firebase-functions/params');
+const {setGlobalOptions}=require('firebase-functions/v2');
+const {defineSecret,defineString}=require('firebase-functions/params');
 const logger=require('firebase-functions/logger');
 const {AppError,need}=require('./shared/errors');
 const {createFirebaseServices}=require('./utils/firebase/firebase_module');
@@ -24,6 +25,7 @@ const endpoints={
   async tickDemoDates(_u,_x,a){need(demo()&&a.admin,'permission-denied','Emulator admin only.');return life.advanceDue();}
 };
 const demo=()=>process.env.FUNCTIONS_EMULATOR==='true'&&/^demo-/.test(process.env.GCLOUD_PROJECT??'');
+if (!demo()) setGlobalOptions({serviceAccount:defineString('DATELINE_RUNTIME_ACCOUNT')});
 const placesKey=defineSecret('PLACES_API_KEY');
 const withPlaces=new Set(['createDate','updateMyDate','searchVenues','getVenueDetails','getMyDate','getMyRelatedDate','listMyDates','listMyInteractions']);
 const recover=new Set(['getMyOnboarding','previewDeleteAccount','deleteMyAccount']);
