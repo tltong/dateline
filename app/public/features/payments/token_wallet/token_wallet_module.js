@@ -25,7 +25,7 @@ export async function renderWallet({ctx,call,useEmulators,ui}){
  if(payment?.status==='pending'||payment?.status==='unavailable')paymentNote='<p>Waiting for Stripe to confirm this test purchase.</p>'+btn('refreshWallet','Check again');
  if(payment?.status==='not_credited')paymentNote='<p>The test tokens couldn’t be added to this account.</p>';
  const testNotice=wallet.testCheckout?'<p>Stripe sandbox. Use test card details only. No real charges.</p>':
-   '<p>Live checkout is off. Sandbox purchases are available only to approved testers with completed profiles.</p>';
+   wallet.testCheckoutAvailable?'<p>Complete your profile to buy test tokens. Live checkout is off.</p>':'<p>Checkout is currently disabled.</p>';
  return '<h1>Token Wallet</h1><p><strong>'+E(wallet.balance)+'</strong> tokens</p>'+note+paymentNote+back+testNotice+'<div class="grid">'+
    packs.map(p=>'<div class="card">'+E(p.tokens)+' token(s) · US$'+(p.amountMinor/100).toFixed(2)+
    (wallet.testCheckout?'<div class="actions">'+btn('buyTestTokens','Buy test tokens','data-pack="'+E(p.id)+'"')+'</div>':'')+'</div>').join('')+'</div>'+

@@ -18,7 +18,7 @@ function feature(store,clock,testCheckoutEnabled=()=>false){
    getMyTokenWallet:async u=>{
      const a=await store.get(accounts(u));
      return {balance:(await store.get(wallet(u)))?.balance??0,liveCheckout:false,
-       testCheckout:testCheckoutEnabled(u)&&requireEligibleForPurchase(a,clock())};
+       testCheckoutAvailable:testCheckoutEnabled(u),testCheckout:testCheckoutEnabled(u)&&requireEligibleForPurchase(a,clock())};
    },
    listMyTokenTransactions:async u=>store.list(entries(u),{order:[['at','desc']],limit:50}),
    startTokenPurchase:async()=>need(false,'failed-precondition','Live checkout is disabled pending provider approval.'),

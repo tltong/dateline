@@ -14,7 +14,7 @@ const discovery=require('./features/dating/date_discovery/date_discovery_module'
 const {createReverseGeocoder}=require('./utils/location/reverse_geocode');
 const demo=()=>process.env.FUNCTIONS_EMULATOR==='true'&&/^demo-/.test(process.env.GCLOUD_PROJECT??'');
 const stripeTestKey=defineSecret('STRIPE_TEST_SECRET_KEY');
-const stripeEnabled=uid=>!demo()&&(process.env.DATELINE_STRIPE_TEST_UIDS??'').split(',').includes(uid);
+const stripeEnabled=()=>!demo()&&process.env.DATELINE_STRIPE_TEST_ENABLED==='true';
 const stripeTest=require('./features/payments/token_wallet/application/stripe_test_checkout').feature({
   store,clock,enabled:stripeEnabled,stripe:()=>{
     const key=stripeTestKey.value();

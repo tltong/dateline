@@ -24,7 +24,7 @@ function feature({store,clock,stripe,enabled,origin='https://dateline-bb0ff.web.
       product_data:{name:order.tokens+' Dateline test token'+(order.tokens===1?'':'s')}}}]};
  };
  async function startTokenPurchase(uid,{packId,requestId,dateId,guestId}){
-  need(enabled(uid),'permission-denied','Sandbox checkout is only available to approved testers.');
+  need(enabled(uid),'failed-precondition','Sandbox checkout is disabled.');
   const orderId=idFor(uid,requestId),path=stripeTestOrder(orderId), selected=id(packId);
   const context={dateId:dateId?id(dateId):null,guestId:guestId?id(guestId):null};
   const order=await store.atomic(async t=>{
@@ -39,6 +39,10 @@ function feature({store,clock,stripe,enabled,origin='https://dateline-bb0ff.web.
    const pack=((await t.get(packDoc))?.packs??defaultPacks).find(x=>x.id===selected&&x.active);
    need(pack&&pack.currency==='USD'&&Number.isSafeInteger(pack.amountMinor)&&pack.amountMinor>0&&
     Number.isSafeInteger(pack.tokens)&&pack.tokens>0,'not-found','This token pack is unavailable.');
+   const quotaPath='stripeTestCheckoutUsage/'+id(uid),day=Math.floor(now/86400000);
+   const quota=await t.get(quotaPath),count=quota?.day===day?quota.count:0;
+   need(count<10,'resource-exhausted','You have reached today’s sandbox checkout limit.');
+   t.set(quotaPath,{day,count:count+1});
    const next={uid,packId:selected,tokens:pack.tokens,amountMinor:pack.amountMinor,currency:'USD',...context,
     status:'pending',createdAt:now};
    t.set(path,next);return next;

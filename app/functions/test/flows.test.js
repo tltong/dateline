@@ -180,7 +180,7 @@ test('host and guest can top up through matched sandbox sessions, then accept an
  const h=await setup({withoutTokens:['host','guest']}),dateId=await h.create();
  const {feature}=require('../features/payments/token_wallet/application/stripe_test_checkout');
  const sessions=new Map();let lastParams;
- const billing=feature({store:h.db,clock:h.clock,enabled:u=>['host','guest','incomplete'].includes(u),
+ const billing=feature({store:h.db,clock:h.clock,enabled:()=>true,
   stripe:()=>({checkout:{sessions:{create:async(params,{idempotencyKey})=>{
    lastParams=params;
    if(!sessions.has(idempotencyKey))sessions.set(idempotencyKey,{id:'cs_test_'+sessions.size,livemode:false,
@@ -192,7 +192,6 @@ test('host and guest can top up through matched sandbox sessions, then accept an
  });
  const pack={packId:'one',dateId,guestId:'guest'};
  await h.user('incomplete',{},1990,false);
- await assert.rejects(billing.startTokenPurchase('guest2',{...pack,requestId:'not_allowed'}),{code:'permission-denied'});
  await assert.rejects(billing.startTokenPurchase('incomplete',{...pack,requestId:'incomplete'}),{code:'failed-precondition'});
  await h.run('applyForDate','guest',dateId);
  const insufficient={code:'failed-precondition',details:{reason:'insufficient_tokens'}};
@@ -222,4 +221,10 @@ test('host and guest can top up through matched sandbox sessions, then accept an
  await h.run('confirmDate','guest',dateId);
  assert.equal((await h.db.get(P.datePath(dateId))).state,'confirmed');
  assert.equal(await h.bal('host'),0);assert.equal(await h.bal('guest'),0);
+ const another=await billing.startTokenPurchase('guest2',{packId:'one',requestId:'no_invite_id_required'});
+ assert.equal(another.sandbox,true);
+ for(let i=0;i<9;i++)await billing.startTokenPurchase('guest2',{packId:'one',requestId:'extra_'+i});
+ await assert.rejects(billing.startTokenPurchase('guest2',{packId:'one',requestId:'over_limit'}),{code:'resource-exhausted'});
+ assert.deepEqual(await billing.startTokenPurchase('guest2',{packId:'one',requestId:'no_invite_id_required'}),another);
+
 });
