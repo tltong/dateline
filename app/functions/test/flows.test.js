@@ -164,3 +164,15 @@ test('direct Discovery detail obeys the same privacy and visibility rules',async
  await h.run('applyForDate','guest',d);await h.run('acceptApplicant','host',d,{guestId:'guest'});
  await assert.rejects(h.discovery.getDiscoverableDate('guest2',{dateId:d}),{code:'not-found'});
 });
+test('onboarding and profile edits accept only Malaysia and Singapore',async()=>{
+ const h=await setup();
+ await h.user('newUser',{},1990,false);
+ await assert.rejects(h.a.saveProfileDraft('newUser',{profile:{country:'TH'}}),{code:'invalid-argument'});
+ assert.equal((await h.a.saveProfileDraft('newUser',{profile:{country:'sg'}})).draft.country,'SG');
+ assert.equal((await h.a.saveProfileDraft('newUser',{profile:{country:'MY'}})).draft.country,'MY');
+ await h.db.atomic(t=>t.set(Accounts.drafts('newUser'),{country:'TH'}));
+ assert.ok((await h.a.completeProfile('newUser')).missing.includes('country'));
+ const old=(await h.a.getMyOnboarding('host')).draft;
+ await assert.rejects(h.a.updateMyProfile('host',{profile:{...old,country:'TH'}}),{code:'invalid-argument'});
+ assert.equal((await h.a.updateMyProfile('host',{profile:{...old,country:'SG'}})).draft.country,'SG');
+});

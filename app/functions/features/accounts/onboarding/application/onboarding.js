@@ -3,7 +3,8 @@ const {need,id,str,optional}=require('../../../../shared/errors');
 const form=['fullName','displayName','gender','country','city'];
 const opts=['education','occupation','religion','datingPreference','aboutMe'];
 const {accounts,drafts,profiles}=require('../infrastructure/onboarding_repository');
-const isoCountry=v=>/^[A-Z]{2}$/.test(v);
+const supportedCountry=v=>v==='MY'||v==='SG';
+const checkCountry=({country})=>need(!country||supportedCountry(country),'invalid-argument','Choose Malaysia or Singapore.');
 function year(now){return Number(new Intl.DateTimeFormat('en',{timeZone:'Asia/Kuala_Lumpur',year:'numeric'}).format(now));}
 function validYear(v,now){need(Number.isInteger(v)&&v>=1900&&v<=year(now),'invalid-argument','Enter a valid birth year.');return v;}
 function eligible(a,now){return !!a&&a.status==='active'&&Number.isInteger(a.birthYear)&&year(now)-a.birthYear>=19;}
@@ -14,7 +15,6 @@ function normalize(x={}) {
   const y={};
   for(const key of [...form,...opts])y[key]=optional(x[key],key==='aboutMe'?1500:120);
   y.country=y.country.toUpperCase();
-  if(y.country)need(isoCountry(y.country),'invalid-argument','Use a two-letter country code.');
   if(y.gender)need(['Man','Woman','Other'].includes(y.gender),'invalid-argument','Invalid gender.');
   y.height=x.height==null||x.height===''?null:Number(x.height);
   need(y.height===null||Number.isFinite(y.height)&&y.height>0&&y.height<=300,'invalid-argument','Invalid height.');
@@ -23,7 +23,7 @@ function normalize(x={}) {
   return y;
 }
 const publicFields=({fullName,...p})=>p;
-const missing=x=>[...form.filter(k=>!x[k]),...(x.photos.length===3?[]:['threePhotos'])];
+const missing=x=>[...form.filter(k=>k==='country'?!supportedCountry(x.country):!x[k]),...(x.photos.length===3?[]:['threePhotos'])];
 function feature(store,media,clock) {
  const view=(a,d)=>({registered:!!a,birthYear:a?.birthYear??null,eligible:eligible(a,clock()),complete:!!a?.complete,status:a?.status??null,draft:d??{}});
  const verifyPhotos=async(u,f)=>{
@@ -46,7 +46,7 @@ function feature(store,media,clock) {
    saveProfileDraft:(u,{profile})=>store.atomic(async t=>{
      const a=requireEligible(await t.get(accounts(u)),clock());
      need(!a.complete,'failed-precondition','Use profile editing instead.');
-     const f=normalize(profile);t.set(drafts(u),f);return view(a,f);
+     const f=normalize(profile);checkCountry(f);t.set(drafts(u),f);return view(a,f);
    }),
    completeProfile:async (u)=>{
      const first=normalize(await store.get(drafts(u))??{});
@@ -61,7 +61,7 @@ function feature(store,media,clock) {
      });
    },
    updateMyProfile:async(u,{profile})=>{
-     const f=normalize(profile);need(!missing(f).length,'invalid-argument','Required fields and three photos must be kept.');
+     const f=normalize(profile);checkCountry(f);need(!missing(f).length,'invalid-argument','Required fields and three photos must be kept.');
      await verifyPhotos(u,f);
      return store.atomic(async t=>{
        requireComplete(await t.get(accounts(u)),clock());t.set(drafts(u),f);t.set(profiles(u),{...publicFields(f),...((await t.get(profiles(u)))?.hidden?{hidden:true}:{})});return view(await t.get(accounts(u)),f);
