@@ -11,7 +11,9 @@ const {store,media,auth}=createFirebaseServices(),clock=Date.now;
 const life=require('./features/dating/date_lifecycle/date_lifecycle_module').feature(store,clock);
 const places=require('./features/dating/venues/venues_module').feature(store,clock);
 const discovery=require('./features/dating/date_discovery/date_discovery_module').feature(store,clock);
+const {createReverseGeocoder}=require('./utils/location/reverse_geocode');
 const endpoints={
+  ...require('./features/accounts/profile_management/profile_location').feature(store,createReverseGeocoder(),clock),
   ...accounts.feature(store,media,clock),
   ...require('./features/dating/date_objects/date_objects_module').feature(store,places,media,life,clock,discovery),
   listDiscoverableDates:discovery.listDiscoverableDates,getDiscoverableDate:discovery.getDiscoverableDate,getDiscoveryHostProfile:discovery.getDiscoveryHostProfile,
@@ -27,11 +29,13 @@ const endpoints={
 const demo=()=>process.env.FUNCTIONS_EMULATOR==='true'&&/^demo-/.test(process.env.GCLOUD_PROJECT??'');
 if (!demo()) setGlobalOptions({serviceAccount:defineString('DATELINE_RUNTIME_ACCOUNT')});
 const placesKey=defineSecret('PLACES_API_KEY');
+const geocodingKey=defineSecret('GEOCODING_API_KEY');
 const withPlaces=new Set(['createDate','updateMyDate','searchVenues','getVenueDetails','getMyDate','getMyRelatedDate','listMyDates','listMyInteractions']);
 const recover=new Set(['getMyOnboarding','previewDeleteAccount','deleteMyAccount']);
 for (const [name,handle] of Object.entries(endpoints)) {
  exports[name]=onCall({region:'asia-southeast1',maxInstances:10,
-   ...(!demo()&&withPlaces.has(name)?{secrets:[placesKey]}:{})},async r=>{
+   ...(!demo()&&withPlaces.has(name)?{secrets:[placesKey]}:{}),
+   ...(!demo()&&name==='suggestProfileLocation'?{secrets:[geocodingKey]}:{})},async r=>{
    if(!r.auth?.uid)throw new HttpsError('unauthenticated','Sign in first.');
    if((name==='seedMyTestTokens'||name==='tickDemoDates')&&!demo())throw new HttpsError('permission-denied','Emulator only.');
    const data=r.data??{};

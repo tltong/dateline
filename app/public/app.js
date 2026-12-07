@@ -1,4 +1,4 @@
-import {renderProfile,renderDeletion} from './features/accounts/profile_management/profile_management_module.js';
+import {renderProfile,renderDeletion,handleProfileLocation} from './features/accounts/profile_management/profile_management_module.js';
 import {renderNewDate,renderEditDate,renderMyDates} from './features/dating/date_objects/date_objects_module.js';
 import {renderDiscovery,renderDatePreview} from './features/dating/date_discovery/date_discovery_module.js';
 import {renderInteractions,renderDateDetails,renderGuestProfile} from './features/dating/date_lifecycle/date_lifecycle_module.js';
@@ -200,6 +200,7 @@ async function submit(f){
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b||rendering)return;
  if(!b.dataset.action&&!b.dataset.photoMessage&&!b.dataset.reportMessage)return;
+ if(['locateProfile','useProfileLocation'].includes(b.dataset.action))return handleProfileLocation(b,call);
  try{
    rendering=true;b.disabled=true;
    if(b.dataset.photoMessage){

@@ -20,3 +20,22 @@ test('editing keeps legacy selections but asks users to replace unsupported coun
  assert.match(list(html,'education'),/value="Diploma" selected>Diploma \(saved\)/);
  assert.doesNotMatch(list(html,'country'),/TH| selected/);
 });
+test('location suggestion needs an explicit choice and does not save the form',async()=>{
+ const {handleProfileLocation}=await import('../public/features/accounts/profile_management/profile_management_module.js');
+ const status={},apply={},button={},f={id:'profile',isConnected:true,elements:{country:{value:'SG'},city:{value:'Singapore'}},querySelector:s=>s.startsWith('#')?status:apply};
+ button.closest=apply.closest=()=>f;
+ const geolocation={getCurrentPosition:ok=>ok({coords:{latitude:3.139045,longitude:101.686854}})};
+ await handleProfileLocation(button,async(n,d)=>{
+  assert.equal(n,'suggestProfileLocation');
+  assert.deepEqual(d,{latitude:3.139,longitude:101.687});
+  return {status:'found',city:'Kuala Lumpur',country:'MY'};
+ },geolocation);
+ assert.equal(f.elements.country.value,'SG');
+ assert.equal(apply.hidden,false);
+ await handleProfileLocation(apply,()=>assert.fail('Apply must not make a network request'),geolocation);
+ assert.equal(f.elements.country.value,'MY');
+ assert.equal(f.elements.city.value,'Kuala Lumpur');
+ assert.equal(apply.hidden,true);
+ await handleProfileLocation(button,()=>assert.fail('Denied permission must not call the backend'),{getCurrentPosition:(_ok,fail)=>fail({code:1})});
+ assert.match(status.textContent,/denied/);
+});
