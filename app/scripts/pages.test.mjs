@@ -11,7 +11,7 @@ test('each route has one distinct physical feature HTML document',async()=>{
    const html=await readFile(new URL('../public'+path,import.meta.url),'utf8');
    assert.match(html,/<!doctype html>/);
    assert.ok(html.includes('data-screen="'+name+'"'),path);
-   assert.ok(html.includes('id="page-title"')&&html.includes('src="/app.js"'),path);
+   assert.ok(html.includes('id="page-title"')&&/src="\/app\.js(?:\?[^"]+)?"/.test(html),path);
  }
 });
 test('a direct date, guest, and chat page can reconstruct the context',()=>{
@@ -31,4 +31,12 @@ test('auth return cannot redirect to an external or arbitrary location',()=>{
  assert.equal(safeReturnPath('/unknown',origin),null);
  assert.equal(safeReturnPath(pages.login,origin),null);
  assert.equal(safeReturnPath(pages.chat+'?guestId=user&dateId=date&next=https://example.org',origin),pages.chat+'?dateId=date&guestId=user');
+});
+
+test('Wallet loads a fresh app entry and checkout module',async()=>{
+ const html=await readFile(new URL('../public'+pages.wallet,import.meta.url),'utf8');
+ const app=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
+ const version=html.match(/src="\/app\.js\?v=([a-z0-9-]+)"/)?.[1];
+ assert.ok(version);
+ assert.ok(app.includes('token_wallet_module.js?v='+version+"'"));
 });

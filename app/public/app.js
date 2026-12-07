@@ -3,7 +3,7 @@ import {renderNewDate,renderEditDate,renderMyDates} from './features/dating/date
 import {renderDiscovery,renderDatePreview} from './features/dating/date_discovery/date_discovery_module.js';
 import {renderInteractions,renderDateDetails,renderGuestProfile} from './features/dating/date_lifecycle/date_lifecycle_module.js';
 import {renderChat} from './features/chat/chat_module.js';
-import {renderWallet,tokenWalletContext,safeCheckoutUrl} from './features/payments/token_wallet/token_wallet_module.js';
+import {renderWallet,tokenWalletContext,safeCheckoutUrl} from './features/payments/token_wallet/token_wallet_module.js?v=sandbox-wallet-1';
 import {renderInbox} from './features/notifications/notifications_module.js';
 import {renderBlock,renderAdmin} from './features/safety/safety_module.js';
 import {createClient,useEmulators} from './utils/firebase/firebase-client.js';
