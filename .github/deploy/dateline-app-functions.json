@@ -1,5 +1,7 @@
 {
-  "mode": "verify",
-  "functions": ["getMyOnboarding", "getMyPaymentStatus", "stripeWebhook", "advanceDateLifecycle"],
-  "request": "Verify new keyless Dateline app deploy identity without releasing code"
+  "mode": "release",
+  "functions": [
+    "getMyPaymentStatus"
+  ],
+  "request": "One-time canary redeploy of the existing, already released wallet status source"
 }
