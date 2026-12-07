@@ -1,0 +1,5 @@
+{
+  "mode": "verify",
+  "functions": ["getMyOnboarding", "getMyPaymentStatus", "stripeWebhook", "advanceDateLifecycle"],
+  "request": "Verify new keyless Dateline app deploy identity without releasing code"
+}
