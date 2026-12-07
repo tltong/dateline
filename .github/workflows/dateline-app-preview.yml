@@ -1,0 +1,64 @@
+name: Dateline app Hosting preview
+on:
+  push:
+    branches: [instadate2-migration]
+    paths:
+      - '.github/workflows/dateline-app-preview.yml'
+permissions:
+  contents: read
+concurrency:
+  group: dateline-app-hosting-preview
+  cancel-in-progress: false
+jobs:
+  preview:
+    if: github.repository == 'tltong/dateline' && github.ref == 'refs/heads/instadate2-migration'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: app/functions/package-lock.json
+      - name: Run tests
+        run: |
+          npm ci --prefix app/functions
+          npm test --prefix app/functions
+          node --test app/scripts/*.test.mjs
+      - name: Check deployed callable rejects requests without sign-in
+        run: |
+          status=$(curl --silent --show-error --max-time 30 --output /tmp/dateline-callable.json --write-out '%{http_code}' \
+            -H 'Content-Type: application/json' --data '{"data":{}}' \
+            'https://asia-southeast1-dateline-bb0ff.cloudfunctions.net/getMyOnboarding')
+          test "$status" = 401
+          jq -e '.error.status == "UNAUTHENTICATED"' /tmp/dateline-callable.json >/dev/null
+      - name: Prepare preview files
+        run: |
+          printf '%s\n' '{"enabled":true,"firebaseProject":"dateline-bb0ff"}' > app/public/dateline-release.json
+          printf '%s\n' 'User-agent: *' 'Disallow: /' > app/public/robots.txt
+          jq '.hosting.headers[0].headers += [{"key":"X-Robots-Tag","value":"noindex, nofollow"}]' app/firebase.json > app/firebase.preview.json
+          mv app/firebase.preview.json app/firebase.json
+      - name: Deploy expiring preview, never the live channel
+        id: hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DATELINE_BB0FF }}
+          projectId: dateline-bb0ff
+          entryPoint: app
+          firebaseToolsVersion: '15.38.1'
+          channelId: dateline-app-qa
+          expires: 2d
+          disableComment: true
+      - name: Check preview points at Dateline
+        env:
+          PREVIEW: ${{ steps.hosting.outputs.details_url }}
+        run: |
+          [[ "$PREVIEW" == https://dateline-bb0ff--dateline-app-qa-*.web.app ]]
+          curl -fsS --retry 4 --retry-all-errors --max-time 15 "$PREVIEW/dateline-release.json" |
+            jq -e '.enabled == true and .firebaseProject == "dateline-bb0ff"' >/dev/null
+          curl -fsS --retry 4 --retry-all-errors --max-time 15 "$PREVIEW/__/firebase/init.json" |
+            jq -e '.projectId == "dateline-bb0ff" and (.storageBucket | startswith("dateline-bb0ff."))' >/dev/null
+          curl -fsS --max-time 15 "$PREVIEW/features/accounts/onboarding/pages/sign-in/sign-in.html" |
+            grep -qi '<html'
+          printf 'Dateline QA preview: %s\n' "$PREVIEW"
