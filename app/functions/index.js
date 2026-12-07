@@ -30,6 +30,7 @@ const demo=()=>process.env.FUNCTIONS_EMULATOR==='true'&&/^demo-/.test(process.en
 if (!demo()) setGlobalOptions({serviceAccount:defineString('DATELINE_RUNTIME_ACCOUNT')});
 const placesKey=defineSecret('PLACES_API_KEY');
 const geocodingKey=defineSecret('GEOCODING_API_KEY');
+const stripeTestWebhookSecret=defineSecret('STRIPE_TEST_WEBHOOK_SECRET');
 const withPlaces=new Set(['createDate','updateMyDate','searchVenues','getVenueDetails','getMyDate','getMyRelatedDate','listMyDates','listMyInteractions']);
 const recover=new Set(['getMyOnboarding','previewDeleteAccount','deleteMyAccount']);
 for (const [name,handle] of Object.entries(endpoints)) {
@@ -56,6 +57,7 @@ for (const [name,handle] of Object.entries(endpoints)) {
 }
 exports.advanceDateLifecycle=onSchedule({schedule:'every 1 minutes',region:'asia-southeast1',timeZone:'UTC',maxInstances:1},()=>life.advanceDue());
 
-// Stable destination for Stripe sandbox setup. Deliberately processes no events.
+// Same URL as the paused bootstrap. No checkout or token fulfilment.
 exports.stripeWebhook=onRequest({region:'asia-southeast1',invoker:'public',cors:false,
-  timeoutSeconds:10,maxInstances:2},require('./features/payments/stripe_webhook/bootstrap').handle);
+  timeoutSeconds:10,maxInstances:2,...(!demo()?{secrets:[stripeTestWebhookSecret]}:{})},
+  require('./features/payments/stripe_webhook/sandbox').createHandler());
