@@ -1,12 +1,10 @@
 {
-  "mode": "release",
+  "mode": "verify",
   "functions": [
-    "createDate",
-    "updateMyDate",
-    "getMyDate",
-    "getMyRelatedDate",
-    "listMyDates",
-    "listMyInteractions"
+    "getMyOnboarding",
+    "getMyPaymentStatus",
+    "stripeWebhook",
+    "advanceDateLifecycle"
   ],
-  "request": "Deploy optional location note with venue visibility safeguards"
+  "request": "Default to verification; a release requires an explicit request on main"
 }

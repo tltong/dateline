@@ -15,7 +15,8 @@ export async function renderDateDetails({view,ctx,state,user,filter,call,current
  let html='';
 
    const d=await call('getMyRelatedDate',{dateId:ctx.dateId});if(!current())return "";ctx.date=d;
-   html='<h1>'+E(d.customDateType||d.dateType)+'</h1><p>'+E(fmt(d.startsAt,d.timeZone))+' · '+E(d.area)+' '+tag(d.state)+tag(d.status)+'</p><p>'+E(d.venue?.venue||'')+' '+E(d.venue?.address||'')+'</p><p>'+E(d.comment)+'</p>';
+   html='<h1>'+E(d.customDateType||d.dateType)+'</h1><p>'+E(fmt(d.startsAt,d.timeZone))+' · '+E(d.area)+' '+tag(d.state)+tag(d.status)+'</p><p>'+E(d.venue?.venue||'')+' '+E(d.venue?.address||'')+'</p>'+
+   (d.locationNote?'<p class="date-location-note"><strong>Location note:</strong> '+E(d.locationNote)+'</p>':'')+'<p>'+E(d.comment)+'</p>';
    if(d.viewerIsHost){
      if(!d.locked&&['active','applied'].includes(d.state))html+=btn('editDate','Edit date');
      if(['active','applied','accepted','confirmed'].includes(d.state)&&Date.now()<d.startsAt)html+=actionForm('Cancel date','cancelDate');
