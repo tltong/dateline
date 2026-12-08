@@ -37,7 +37,16 @@ function feature(store,media,clock) {
      const v={birthYear:validYear(birthYear,clock()),status:'active',complete:false,createdAt:clock()};
      t.set(accounts(u),v);return view(v,null);
    }),
-   getMyOnboarding:async u=>view(await store.get(accounts(u)),await store.get(drafts(u))),
+   getMyOnboarding:async(u,{photoIndex}={})=>{
+     const a=await store.get(accounts(u));
+     if(photoIndex===undefined)return view(a,await store.get(drafts(u)));
+     requireEligible(a,clock());
+     need(Number.isInteger(photoIndex)&&photoIndex>=0&&photoIndex<3,'invalid-argument','Choose a valid photo.');
+     const draft=await store.get(drafts(u));
+     const photoId=draft?.photos?.[photoIndex];
+     need(photoId,'not-found','Photo unavailable.');
+     return media.read(u,photoId);
+   },
    updateBirthYear:(u,{birthYear})=>store.atomic(async t=>{
      const a=await t.get(accounts(u));need(a?.status==='active','permission-denied','Account unavailable.');
      const v={...a,birthYear:validYear(birthYear,clock()),updatedAt:clock()};t.set(accounts(u),v);

@@ -1,10 +1,5 @@
 {
-  "mode": "verify",
-  "functions": [
-    "getMyOnboarding",
-    "getMyPaymentStatus",
-    "stripeWebhook",
-    "advanceDateLifecycle"
-  ],
-  "request": "Default to verification; a release requires an explicit request on main"
+  "mode": "release",
+  "functions": ["getMyOnboarding"],
+  "request": "Enable private owner-only previews of saved profile photos"
 }

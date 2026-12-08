@@ -228,3 +228,21 @@ test('host and guest can top up through matched sandbox sessions, then accept an
  assert.deepEqual(await billing.startTokenPurchase('guest2',{packId:'one',requestId:'no_invite_id_required'}),another);
 
 });
+test('private profile previews use the authenticated owner and only a saved photo slot',async()=>{
+ const active={status:'active',birthYear:1990};
+ const db=memory();
+ await db.atomic(t=>{
+  t.set(Accounts.accounts('owner'),active);
+  t.set(Accounts.drafts('owner'),{photos:PHOTOS});
+  t.set(Accounts.accounts('other'),active);
+  t.set(Accounts.accounts('suspended'),{...active,status:'suspended'});
+  t.set(Accounts.drafts('suspended'),{photos:PHOTOS});
+ });
+ const seen=[],a=Accounts.feature(db,{read:async(...args)=>{seen.push(args);return {type:'image/jpeg',data:'fixture'};}},()=>T);
+ assert.equal((await a.getMyOnboarding('owner')).draft.photos.length,3);
+ assert.deepEqual(await a.getMyOnboarding('owner',{photoIndex:1,uid:'other',photoId:PHOTOS[2]}),{type:'image/jpeg',data:'fixture'});
+ await assert.rejects(a.getMyOnboarding('other',{photoIndex:0,uid:'owner'}),{code:'not-found'});
+ await assert.rejects(a.getMyOnboarding('suspended',{photoIndex:0}),{code:'permission-denied'});
+ await assert.rejects(a.getMyOnboarding('owner',{photoIndex:3}),{code:'invalid-argument'});
+ assert.deepEqual(seen,[['owner',PHOTOS[1]]]);
+});
