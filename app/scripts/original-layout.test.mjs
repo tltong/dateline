@@ -37,3 +37,8 @@ test('profile photo edit previews replace or remove the intended slot and preser
  await assert.rejects(collectProfilePhotos(['a','b','c'],{removePhoto1:'1'},upload,true),/Keep three/);
  assert.deepEqual(await collectProfilePhotos(['a','b','c'],{removePhoto1:'1'},upload,false),['a','c']);
 });
+test('the applicant profile route is wired to its renderer',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const app=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
+ assert.match(app,/const renderers=\{[^}]*guestProfile:renderGuestProfile/);
+});
