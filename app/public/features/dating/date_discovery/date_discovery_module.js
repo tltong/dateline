@@ -1,3 +1,4 @@
+import {profileGallery,profileRows} from '../../accounts/profile_management/components/photos.js';
 export async function renderDiscovery({view,ctx,state,user,filter,call,current,useEmulators,ui}){
  const {E,form,fields,inpt,select,btn,tag,fmt,rowDates,actionForm,T,PAY,OPEN,PRE}=ui;
  let html='';
@@ -20,12 +21,12 @@ export async function renderDatePreview({view,ctx,state,user,filter,call,current
    const profile=d.profile;
    ctx.date=d;
    if(!current())return "";
-   html='<h1>'+E(d.customDateType||d.dateType)+'</h1><div class="panel">'+
-   '<p>'+E(fmt(d.startsAt,d.timeZone))+' · '+E(d.area)+', '+E(d.city)+'</p><p>'+tag(d.whoPays)+tag(d.openTo)+tag(d.prestige)+tag(d.status)+'</p><p>'+E(d.comment)+'</p>'+
-   '<h2>'+E(profile.displayName)+'</h2><div class="gallery">'+profile.photos.map(i=>'<img alt="Host profile photo '+(i+1)+'" data-date-photo="'+E(d.dateId)+'" data-index="'+i+'">').join('')+'</div>'+
-   '<p>'+E([profile.gender,profile.country,profile.city,profile.height&&profile.height+' cm',profile.education,profile.occupation,profile.religion,profile.datingPreference].filter(Boolean).join(' · '))+'</p><p>'+E(profile.aboutMe)+'</p></div>'+
+   html='<h1>'+E(d.customDateType||d.dateType)+'</h1><div class="original-layout"><div class="panel">'+
+   profileGallery(profile.photos,()=> 'data-date-photo="'+E(d.dateId)+'"','Host')+
+   '<h2 class="profile-name">'+E(profile.displayName)+'</h2>'+profileRows(profile,E)+'<hr>'+
+   '<p>'+E(fmt(d.startsAt,d.timeZone))+' · '+E(d.area)+', '+E(d.city)+'</p><p>'+tag(d.whoPays)+tag(d.openTo)+tag(d.prestige)+tag(d.status)+'</p><p>'+E(d.comment)+'</p></div>'+
    (state.complete&&(!d.status||['invited','invite_declined'].includes(d.status))?actionForm('Apply','applyForDate'):(!state.complete?'<p>Complete your profile to apply.</p>':btn('dateDetail','See your application','data-id="'+E(d.dateId)+'"')))+
-   (d.status==='invited'?actionForm('Decline invitation','declineInvitation'):'')+btn('reportDate','Report listing');
+   (d.status==='invited'?actionForm('Decline invitation','declineInvitation'):'')+btn('reportDate','Report listing')+'</div>';
 
  return html;
 }

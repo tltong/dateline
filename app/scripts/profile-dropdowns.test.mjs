@@ -12,7 +12,8 @@ test('profile dropdowns match the original signup and latest country scope',()=>
  for(const [field,choices] of Object.entries({education:['PhD','Masters','Bachelors','Others'],religion:['Buddhist','Christian','Muslim','Hindu','Jewish','Non-religious','Others'],datingPreference:['Men','Women','Both']})){
   assert.deepEqual([...list(html,field).matchAll(/<option value="([^"]*)">/g)].map(m=>m[1]),['',...choices]);
  }
- for(const n of ['city','height','occupation','aboutMe'])assert.match(html,new RegExp('<input name="'+n+'"'));
+ for(const n of ['city','height','occupation'])assert.match(html,new RegExp('<input name="'+n+'"'));
+ assert.match(html,/<textarea name="aboutMe"/);
 });
 test('editing keeps legacy selections but asks users to replace unsupported countries',()=>{
  const html=profile({gender:'Other',country:'TH',education:'Diploma'});

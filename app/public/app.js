@@ -1,5 +1,6 @@
+import {attachProfilePhotos,collectProfilePhotos} from './features/accounts/profile_management/components/photos.js';
 import {renderProfile,renderDeletion,handleProfileLocation} from './features/accounts/profile_management/profile_management_module.js';
-import {renderNewDate,renderEditDate,renderMyDates} from './features/dating/date_objects/date_objects_module.js';
+import {renderNewDate,renderEditDate,renderMyDates,selectedVenue} from './features/dating/date_objects/date_objects_module.js';
 import {renderDiscovery,renderDatePreview} from './features/dating/date_discovery/date_discovery_module.js';
 import {renderInteractions,renderDateDetails,renderGuestProfile} from './features/dating/date_lifecycle/date_lifecycle_module.js';
 import {renderChat} from './features/chat/chat_module.js';
@@ -57,7 +58,7 @@ function show(markup){
 }
 function photo(target,asset){if(target&&asset?.data&&['image/jpeg','image/png','image/webp'].includes(asset.type))target.src='data:'+asset.type+';base64,'+asset.data;}
 function loadThumbs(){
- const pending=[...root.querySelectorAll('[data-date-photo]')];
+ const pending=[...root.querySelectorAll('[data-date-photo]:not([data-profile-image])')];
  const observer=new IntersectionObserver(entries=>{
   for(const row of entries)if(row.isIntersecting){const img=row.target;observer.unobserve(img);call('getDateProfilePhoto',{dateId:img.dataset.datePhoto,index:Number(img.dataset.index??0),...(img.dataset.guest?{guestId:img.dataset.guest}:{})}).then(r=>photo(img,r)).catch(()=>img.remove());}
  });
@@ -78,15 +79,23 @@ function timezoneMoment(local,zone){
 let venueTimer,venueSeq=0,venueToken;
 function attachVenue(){
  const q=root.querySelector('#venueQuery');if(!q)return;venueToken=rid();
+ const f=q.form,custom=f.querySelector('[data-custom-type]');
+ f.elements.dateType.addEventListener('change',()=>{
+  const other=f.elements.dateType.value==='Other';custom.hidden=!other;f.elements.customDateType.required=other;
+ });
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:f.elements.timeZone.value||'Asia/Kuala_Lumpur',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ f.elements.day.min=today;
  q.addEventListener('input',()=>{
   clearTimeout(venueTimer);const seq=++venueSeq;
   const container=root.querySelector('#suggestions');container.replaceChildren();
+  f.elements.placeId.value='';f.elements.city.value='';f.elements.city.readOnly=true;f.elements.area.value='';
+  root.querySelector('#chosenVenue').textContent='';
   if(q.value.trim().length<3)return;
   venueTimer=setTimeout(async()=>{
    try{
     const results=await call('searchVenues',{input:q.value,sessionToken:venueToken});
     if(!q.isConnected||seq!==venueSeq)return;
-    container.innerHTML=results.map(r=>btn('venue',r.label,'data-place="'+E(r.placeId)+'"')).join('')||'No venues found.';
+    container.innerHTML=results.map(r=>btn('venue',r.label,'data-place="'+E(r.placeId)+'" data-venue-label="'+E(r.label)+'"')).join('')||'No venues found.';
    }catch(e){if(q.isConnected&&seq===venueSeq)status.textContent=e.message;}
   },350);
  });
@@ -96,7 +105,9 @@ const renderers={profile:renderProfile,deleteConfirm:renderDeletion,discover:ren
  mine:renderMyDates,newDate:renderNewDate,editDate:renderEditDate,dateDetail:renderDateDetails,
  applications:renderInteractions,invites:renderInteractions,chat:renderChat,wallet:renderWallet,inbox:renderInbox,
  blockConfirm:renderBlock,admin:renderAdmin};
+let releaseProfilePhotos=()=>{};
 async function render(){
+ releaseProfilePhotos();releaseProfilePhotos=()=>{};
  const seq=++version;status.textContent='';setNav();
  if(!user){
   if(view!=='login'){rememberDestination();replace('login');return;}
@@ -116,7 +127,7 @@ async function render(){
   const html=await renderer({view,ctx,state,user,filter,call,current,useEmulators,
     ui:{E,form,fields,inpt,select,btn,tag,fmt,rowDates,actionForm,T,PAY,OPEN,PRE}});
   if(!current())return;
-  show(html);loadThumbs();attachVenue();
+  show(html);loadThumbs();attachVenue();releaseProfilePhotos=attachProfilePhotos(root,call);
  }catch(e){if(seq===version){root.innerHTML='<p class="empty">'+E(e.message)+'</p>';}}
 }
 function actionForm(title,action,guest=''){
@@ -162,12 +173,18 @@ async function click(b){
    const results=root.querySelector('#results');if(r.dates.length){results.querySelector('.empty')?.remove();results.insertAdjacentHTML('beforeend',r.dates.map(d=>card(d,'datePreview')).join(''));}
    root.querySelector('#more').innerHTML=r.next?btn('more','More dates'):'';loadThumbs();return;
  }
+ if(a==='editProfileView'||a==='viewProfile'){ctx.editProfile=a==='editProfileView';return render();}
+ if(a==='clearVenue'){const q=root.querySelector('#venueQuery');q.value='';q.dispatchEvent(new Event('input'));venueToken=rid();q.focus();return;}
  if(a==='venue'){
+   const seq=venueSeq;
    const p=await call('getVenueDetails',{placeId:b.dataset.place,sessionToken:venueToken});
-   const f=root.querySelector('#date');f.elements.placeId.value=p.placeId;if(p.city&&!f.elements.city.value)f.elements.city.value=p.city;
-   if(p.timeZone)f.elements.timeZone.value=p.timeZone;
-   root.querySelector('#chosenVenue').textContent=[p.venue,p.address].filter(Boolean).join(' · ');root.querySelector('#suggestions').replaceChildren();venueToken=rid();return;
+   if(!b.isConnected||seq!==venueSeq)return;
+   const f=root.querySelector('#date');selectedVenue(f,p);
+   root.querySelector('#venueQuery').value=p.venue||b.dataset.venueLabel;
+   root.querySelector('#chosenVenue').textContent=p.address??'';
+   root.querySelector('#suggestions').replaceChildren();venueToken=rid();return;
  }
+
 }
 async function submit(f){
  const x=data(f);
@@ -176,9 +193,9 @@ async function submit(f){
    await call(state.registered?'updateBirthYear':'initializeAccount',{birthYear:Number(x.birthYear)});await refresh();return screen(state.eligible&&!state.complete?'profile':state.eligible?'discover':'profile');
  }
  if(f.id==='profile'){
-   const photos=[...(state.draft?.photos??[])];for(let i=0;i<3;i++)if(x['photo'+i]?.size)photos[i]=await client.upload(x['photo'+i]);
-   const profile=Object.fromEntries(Object.entries(x).filter(([k])=>!k.startsWith('photo')));
-   await call(state.complete?'updateMyProfile':'saveProfileDraft',{profile:{...profile,photos:photos.filter(Boolean)}});await refresh();return render();
+   const photos=await collectProfilePhotos(state.draft?.photos??[],x,client.upload,state.complete);
+   const profile=Object.fromEntries(Object.entries(x).filter(([k])=>!/^(photo|removePhoto)/.test(k)));
+   await call(state.complete?'updateMyProfile':'saveProfileDraft',{profile:{...profile,photos}});await refresh();ctx.editProfile=false;return render();
  }
  if(f.id==='filters'){
    const {from,to,...rest}=x;filter={...rest,fromDisplay:from,toDisplay:to};
@@ -187,7 +204,11 @@ async function submit(f){
    return screen('discover',{filters:filter});
  }
  if(f.id==='date'){
-   const date={...x,startsAt:timezoneMoment(x.localTime,x.timeZone)};
+   const {day,time,countryDisplay,...details}=x;
+   if(!details.placeId)throw new Error('Select a venue from the Google Maps suggestions.');
+   if(!details.city.trim())throw new Error('Enter the venue city.');
+   const localTime=day+'T'+time;
+   const date={...details,city:details.city.trim(),area:details.area.trim()||details.city.trim(),localTime,startsAt:timezoneMoment(localTime,details.timeZone)};
    const r=await call(view==='editDate'?'updateMyDate':'createDate',{date,dateId:ctx.date?.dateId,requestId:f.dataset.requestId??=rid()});
    return screen('dateDetail',{dateId:r.dateId??ctx.date.dateId});
  }

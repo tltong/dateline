@@ -1,13 +1,36 @@
+const zones={MY:'Asia/Kuala_Lumpur',SG:'Asia/Singapore'};
+const countryNames={MY:'Malaysia',SG:'Singapore'};
 function dateForm({state,ui},d={}){
- const {E,form,fields,inpt,select,btn,T,PAY,OPEN,PRE}=ui;
+ const {E,form,inpt,select,btn,T,PAY,OPEN,PRE}=ui;
+ const country=d.country??state.draft?.country??'';
  let local='';
  if(d.startsAt){const x=new Intl.DateTimeFormat('en-CA',{timeZone:d.timeZone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d.startsAt).reduce((a,p)=>(a[p.type]=p.value,a),{});local=x.year+'-'+x.month+'-'+x.day+'T'+x.hour+':'+x.minute;}
- return '<h1>'+(d.dateId?'Edit date':'Create date')+'</h1>'+form('date',fields(inpt('country','Host profile country',state.draft?.country??'MY','readonly required')+
- inpt('city','Venue city',d.city??state.draft?.city??'','required')+inpt('area','Area shown in Discovery',d.area??'','required')+
- inpt('localTime','Local date and time at venue',local,'type="datetime-local" required')+inpt('timeZone','Venue time zone',d.timeZone??(state.draft?.country==='MY'?'Asia/Kuala_Lumpur':''),'required')+
- select('dateType','Date Type',T,d.dateType,true)+inpt('customDateType','Custom type (if Other)',d.customDateType)+
- select('whoPays','Who Pays',PAY,d.whoPays,true)+select('openTo','Open To',OPEN,d.openTo,true)+select('prestige','Prestige',PRE,d.prestige,true)+inpt('comment','Other Comments (shown in Discovery)',d.comment))+
- '<label>Find venue<input id="venueQuery" autocomplete="off"></label><p id="suggestions"></p><p id="chosenVenue">'+E(d.venue?.venue||d.placeId||'Choose a venue from search results.')+'</p><input type="hidden" name="placeId" value="'+E(d.placeId??'')+'"><small>Venue search by Google Maps</small>',d.dateId?'Save changes':'Create date');
+ if(!state.complete&&!d.dateId)return '<h1>Create a Date</h1><p>Complete your profile before creating a date.</p>';
+ return '<h1>'+(d.dateId?'Edit date':'Create a Date')+'</h1><div class="original-layout">'+form('date',
+  '<fieldset><legend>Select Date &amp; Time</legend><div class="date-time-pickers">'+inpt('day','Date',local.slice(0,10),'type="date" required')+
+  inpt('time','Time',local.slice(11)||'19:00','type="time" required')+'</div></fieldset><hr>'+
+  '<fieldset class="stack-fields"><legend>📍 Date Location</legend>'+
+  inpt('countryDisplay','Country',countryNames[country]??country,'readonly')+inpt('city','City',d.city??'','readonly placeholder="Selected automatically"')+
+  '<div class="venue-field"><label>Enter location<input id="venueQuery" autocomplete="off" required value="'+E(d.venue?.venue||(d.placeId?'Selected venue':''))+'"></label>'+
+  btn('clearVenue','Clear')+'</div><div id="suggestions" class="venue-options" aria-live="polite"></div><p id="chosenVenue" class="fine">'+E(d.venue?.address||'')+'</p>'+
+  '<small>Venue search by Google Maps</small><details class="date-area"><summary>Area shown in Discovery</summary>'+
+  inpt('area','Area',d.area??'','maxlength="100" placeholder="Defaults to venue city"')+'</details>'+
+  '<input type="hidden" name="country" value="'+E(country)+'"><input type="hidden" name="placeId" value="'+E(d.placeId??'')+'"><input type="hidden" name="timeZone" value="'+E(d.timeZone??zones[country]??'')+'"></fieldset><hr>'+
+  '<div class="stack-fields">'+select('dateType','Date Type',T,d.dateType,true)+'<div data-custom-type'+(d.dateType==='Other'?'':' hidden')+'>'+
+  inpt('customDateType','Enter your date type',d.customDateType,'maxlength="60"'+(d.dateType==='Other'?' required':''))+'</div>'+
+  select('whoPays','Who Pays',PAY,d.whoPays,true)+select('openTo','Open To',OPEN,d.openTo,true)+select('prestige','Prestige',PRE,d.prestige,true)+
+  '<label>Other comments <span class="fine">(optional)</span><textarea name="comment" rows="3" maxlength="1000">'+E(d.comment)+'</textarea></label></div>',
+  d.dateId?'Save changes':'Create Date')+'</div>';
+}
+
+export function selectedVenue(form,p){
+ const fields=form.elements;
+ fields.placeId.value=p.placeId;
+ fields.city.value=p.city??'';
+ fields.city.readOnly=!!p.city;
+ if(!p.city){fields.city.placeholder='Enter the venue city';}
+ fields.area.value='';
+ fields.timeZone.value=p.timeZone||zones[p.country]||zones[fields.country.value]||'';
 }
 
 export const renderNewDate=runtime=>dateForm(runtime);

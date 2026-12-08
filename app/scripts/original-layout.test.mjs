@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {renderNewDate,selectedVenue} from '../public/features/dating/date_objects/date_objects_module.js';
+import {renderProfile} from '../public/features/accounts/profile_management/profile_management_module.js';
+import {collectProfilePhotos} from '../public/features/accounts/profile_management/components/photos.js';
+const E=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
+const ui={E,form:(id,body,btn)=>'<form id="'+id+'">'+body+'<button>'+btn+'</button></form>',
+ inpt:(key,label,val,attrs)=>'<label>'+label+'<input name="'+key+'" value="'+E(val)+'" '+(attrs??'')+'></label>',
+ select:(key,label)=>'<label>'+label+'<select name="'+key+'"></select></label>',btn:(key,label)=>'<button>'+label+'</button>'};
+function ordered(html,...parts){
+ let last=-1;
+ for(const part of parts){const n=html.indexOf(part);assert.ok(n>last,part+' missing or out of order');last=n;}
+}
+test('Create Date puts time, location and dropdowns in the original order',()=>{
+ const html=renderNewDate({state:{complete:true,draft:{country:'SG'}},ui});
+ ordered(html,'Select Date &amp; Time','Date Location','Country','City','Enter location','Date Type','Who Pays','Open To','Prestige','Other comments','>Create Date<');
+ assert.match(html,/name="countryDisplay" value="Singapore" readonly/);
+ assert.match(html,/name="city" value="" readonly/);
+ const els=Object.fromEntries(['placeId','country','city','area','timeZone'].map(k=>[k,{value:''}]));
+ selectedVenue({elements:els},{placeId:'venue1',country:'SG',city:'Singapore'});
+ assert.equal(els.timeZone.value,'Asia/Singapore');
+ assert.equal(els.city.value,'Singapore');assert.equal(els.city.readOnly,true);
+ selectedVenue({elements:els},{placeId:'venue2',country:'SG',city:''});assert.equal(els.city.readOnly,false);
+});
+test('My Profile and Edit Profile put photos first and keep private fields out of the view',()=>{
+ const state={eligible:true,registered:true,complete:true,birthYear:1990,draft:{photos:['a','b','c'],displayName:'Public name',fullName:'Private name',city:'KL'}};
+ const viewed=renderProfile({state,user:{uid:'user'},ui});
+ ordered(viewed,'profile-carousel','Public name','City','Edit Profile');
+ assert.doesNotMatch(viewed,/Private name/);
+ const edited=renderProfile({state,user:{uid:'user'},ctx:{editProfile:true},ui});
+ ordered(edited,'editor-photos','Gender','Full name','About you','Location','Save profile');
+ assert.equal([...edited.matchAll(/data-open-photo/g)].length,3);
+});
+test('profile photo edit previews replace or remove the intended slot and preserve required count',async()=>{
+ const newFile={size:50},upload=async f=>{assert.equal(f,newFile);return 'next';};
+ assert.deepEqual(await collectProfilePhotos(['a','b','c'],{photo1:newFile},upload,true),['a','next','c']);
+ await assert.rejects(collectProfilePhotos(['a','b','c'],{removePhoto1:'1'},upload,true),/Keep three/);
+ assert.deepEqual(await collectProfilePhotos(['a','b','c'],{removePhoto1:'1'},upload,false),['a','c']);
+});
