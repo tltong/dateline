@@ -13,7 +13,9 @@ function dateForm({state,ui},d={}){
   inpt('countryDisplay','Country',countryNames[country]??country,'readonly')+inpt('city','City',d.city??'','readonly placeholder="Selected automatically"')+
   '<div class="venue-field"><label>Enter location<input id="venueQuery" autocomplete="off" required value="'+E(d.venue?.venue||(d.placeId?'Selected venue':''))+'"></label>'+
   btn('clearVenue','Clear')+'</div><div id="suggestions" class="venue-options" aria-live="polite"></div><p id="chosenVenue" class="fine">'+E(d.venue?.address||'')+'</p>'+
-  '<small>Venue search by Google Maps</small><details class="date-area"><summary>Area shown in Discovery</summary>'+
+  '<small>Venue search by Google Maps</small>'+
+  '<label>Location note (optional)<textarea name="locationNote" rows="2" maxlength="300" aria-describedby="location-note-help" placeholder="e.g. Meet by the entrance">'+E(d.locationNote)+'</textarea></label>'+
+  '<small id="location-note-help" class="fine">Only you and the guest you accept can see this note.</small><details class="date-area"><summary>Area shown in Discovery</summary>'+
   inpt('area','Area',d.area??'','maxlength="100" placeholder="Defaults to venue city"')+'</details>'+
   '<input type="hidden" name="country" value="'+E(country)+'"><input type="hidden" name="placeId" value="'+E(d.placeId??'')+'"><input type="hidden" name="timeZone" value="'+E(d.timeZone??zones[country]??'')+'"></fieldset><hr>'+
   '<div class="stack-fields">'+select('dateType','Date Type',T,d.dateType,true)+'<div data-custom-type'+(d.dateType==='Other'?'':' hidden')+'>'+

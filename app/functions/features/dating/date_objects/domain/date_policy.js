@@ -16,6 +16,8 @@ function normalize(x,now){
    placeId:str(x.placeId,300),city:str(x.city,100),area:str(x.area,100),
    country:str(x.country,2).toUpperCase(),dateType:x.dateType,whoPays:x.whoPays,openTo:x.openTo,prestige:x.prestige,
    comment:optional(x.comment,1000),customDateType:optional(x.customDateType,60)};
+ // Older clients can omit this field when editing without clearing a saved note.
+ if(x.locationNote!==undefined)out.locationNote=optional(x.locationNote,300);
  need(Number.isSafeInteger(out.startsAt)&&out.startsAt>now+3600000&&out.startsAt<=now+366*86400000,'invalid-argument','Choose a future date more than an hour away, within a year.');
  const p=zoneTimeParts(out.startsAt,out.timeZone);
  need(p&&out.localTime===p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute,'invalid-argument','The selected time does not match the venue time zone.');

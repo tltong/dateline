@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {renderNewDate,selectedVenue} from '../public/features/dating/date_objects/date_objects_module.js';
+import {renderNewDate,renderEditDate,selectedVenue} from '../public/features/dating/date_objects/date_objects_module.js';
 import {renderProfile} from '../public/features/accounts/profile_management/profile_management_module.js';
 import {collectProfilePhotos} from '../public/features/accounts/profile_management/components/photos.js';
 const E=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
@@ -13,7 +13,7 @@ function ordered(html,...parts){
 }
 test('Create Date puts time, location and dropdowns in the original order',()=>{
  const html=renderNewDate({state:{complete:true,draft:{country:'SG'}},ui});
- ordered(html,'Select Date &amp; Time','Date Location','Country','City','Enter location','Date Type','Who Pays','Open To','Prestige','Other comments','>Create Date<');
+ ordered(html,'Select Date &amp; Time','Date Location','Country','City','Enter location','Location note (optional)','Date Type','Who Pays','Open To','Prestige','Other comments','>Create Date<');
  assert.match(html,/name="countryDisplay" value="Singapore" readonly/);
  assert.match(html,/name="city" value="" readonly/);
  const els=Object.fromEntries(['placeId','country','city','area','timeZone'].map(k=>[k,{value:''}]));
@@ -41,4 +41,19 @@ test('the applicant profile route is wired to its renderer',async()=>{
  const {readFile}=await import('node:fs/promises');
  const app=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
  assert.match(app,/const renderers=\{[^}]*guestProfile:renderGuestProfile/);
+});
+test('the optional location note is blank on create and escaped on edit and detail',async()=>{
+ const locNote=/<textarea name="locationNote"[^>]* maxlength="300"[^>]*>(.*?)<\/textarea>/;
+ const state={complete:true,draft:{country:'MY'}};
+ assert.equal(renderNewDate({state,ui}).match(locNote)?.[1],'');
+ const note='Meet at <the entrance> & ask for a table';
+ const date={dateId:'date1',locationNote:note,state:'completed',viewerIsHost:true,venue:{venue:'Cafe'}};
+ assert.equal(renderEditDate({state,ui,ctx:{date}}).match(locNote)?.[1],E(note));
+ const {renderDateDetails}=await import('../public/features/dating/date_lifecycle/date_lifecycle_module.js');
+ const view={current:()=>true,ui:{...ui,fmt:()=>'',tag:()=>''},ctx:{dateId:'date1'},call:async n=>n==='listDateApplicants'?{items:[]}:date};
+ const html=await renderDateDetails(view);
+ ordered(html,'Cafe','Location note:',E(note));
+ assert.doesNotMatch(html,/<the entrance>/);
+ delete date.locationNote;
+ assert.doesNotMatch(await renderDateDetails(view),/Location note:/);
 });

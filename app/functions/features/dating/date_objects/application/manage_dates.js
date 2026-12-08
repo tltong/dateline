@@ -27,6 +27,7 @@ function feature(store,places,media,life,clock,discovery=require('../../date_dis
    // Existing histories remain readable; a block/suspension can still prevent revealing a venue anew.
    if(host||v.selectedGuest===u&&['accepted','confirmed','completed'].includes(v.state)&&!await blocked(store,u,v.hostUid)){
      data.placeId=v.placeId;
+     if(v.locationNote)data.locationNote=v.locationNote;
      try{data.venue=await places.venueForGuest(v.placeId);}catch{data.venue=null;}
    }
    return Object.fromEntries(Object.entries(data).filter(([,v])=>v!==undefined));

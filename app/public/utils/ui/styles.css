@@ -41,3 +41,5 @@ nav a{color:var(--ink);text-decoration:none;border:1px solid var(--line);border-
 .photo-stage img:not([src]){display:none}
 .photo-stage.zoomed{touch-action:auto}
 .photo-stage.zoomed img{max-width:none;width:200%;height:200%}
+
+.date-location-note{white-space:pre-wrap;overflow-wrap:anywhere}

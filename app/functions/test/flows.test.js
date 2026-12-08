@@ -246,3 +246,23 @@ test('private profile previews use the authenticated owner and only a saved phot
  await assert.rejects(a.getMyOnboarding('owner',{photoIndex:3}),{code:'invalid-argument'});
  assert.deepEqual(seen,[['owner',PHOTOS[1]]]);
 });
+test('optional location notes follow venue privacy and remain editable by the host before lock',async()=>{
+ const h=await setup();
+ const d=await h.create('host',4,{locationNote:'  Meet upstairs.  '});
+ assert.equal((await h.dates.getMyDate('host',{dateId:d})).locationNote,'Meet upstairs.');
+ assert.equal((await h.browse()).dates[0].locationNote,undefined);
+ assert.equal((await h.discovery.getDiscoverableDate('guest',{dateId:d})).locationNote,undefined);
+ const {locationNote:_removed,...date}=await h.db.get(P.datePath(d));
+ await h.dates.updateMyDate('host',{dateId:d,date});
+ assert.equal((await h.dates.getMyDate('host',{dateId:d})).locationNote,'Meet upstairs.');
+ await h.dates.updateMyDate('host',{dateId:d,date:{...date,locationNote:''}});
+ assert.equal((await h.dates.getMyDate('host',{dateId:d})).locationNote,undefined);
+ await h.dates.updateMyDate('host',{dateId:d,date:{...date,locationNote:'Use the side entrance.'}});
+ await h.run('applyForDate','guest',d);
+ await h.run('applyForDate','guest2',d);
+ assert.equal((await h.dates.getMyRelatedDate('guest',{dateId:d})).locationNote,undefined);
+ await h.run('acceptApplicant','host',d,{guestId:'guest'});
+ assert.equal((await h.dates.getMyRelatedDate('guest',{dateId:d})).locationNote,'Use the side entrance.');
+ assert.equal((await h.dates.getMyRelatedDate('guest2',{dateId:d})).locationNote,undefined);
+ await assert.rejects(h.create('host',5,{locationNote:'x'.repeat(301)}),{code:'invalid-argument'});
+});
