@@ -73,3 +73,26 @@ test('both own profile views offer verification only for saved unverified photos
  assert.match(edited,/data-verify-photo="2"/);
  assert.doesNotMatch(renderProfile({state:{...state,photoVerificationAvailable:false},user:{uid:'user'},ui}),/data-verify-photo/);
 });
+
+test('date form separates the reviewed public neighbourhood and private note',()=>{
+ const state={complete:true,draft:{country:'MY'}};
+ const html=renderNewDate({state,ui});
+ ordered(html,'Enter location','Location note (optional)','confirmed guest','Area shown in Discovery','Find a neighbourhood or district','Confirm the neighbourhood name','No area is selected.');
+ assert.doesNotMatch(html,/Defaults to venue city/);
+ const date={dateId:'date1',area:'Bukit Bintang',city:'Kuala Lumpur',country:'MY',areaPlaceId:'chosen-area',venue:{venue:'Private cafe'}};
+ const edit=renderEditDate({state,ui,ctx:{date}});
+ assert.match(edit,/Discovery will show: Bukit Bintang, Kuala Lumpur/);
+ assert.doesNotMatch(edit,/Discovery will show:[^<]*Private cafe/);
+ const els=Object.fromEntries(['placeId','country','city','area','areaPlaceId','timeZone'].map(k=>[k,{value:'old'}]));
+ selectedVenue({elements:els},{placeId:'new',country:'MY',city:'Kuala Lumpur'});
+ assert.equal(els.area.value,'');assert.equal(els.areaPlaceId.value,'');
+});
+
+test('the accepted guest sees the confirm action without venue or note',async()=>{
+ const {renderDateDetails}=await import('../public/features/dating/date_lifecycle/date_lifecycle_module.js');
+ const date={dateId:'date1',area:'Bukit Bintang',state:'accepted',status:'accepted',viewerIsHost:false};
+ const html=await renderDateDetails({current:()=>true,ctx:{dateId:'date1'},user:{uid:'guest'},call:async()=>date,
+  ui:{...ui,fmt:()=>'',tag:()=>'',actionForm:label=>label}});
+ ordered(html,'Bukit Bintang','The exact venue appears after you confirm.','Confirm for 1 token');
+ assert.doesNotMatch(html,/Location note:/);
+});

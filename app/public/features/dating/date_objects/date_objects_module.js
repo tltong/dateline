@@ -15,13 +15,18 @@ function dateForm({state,ui},d={}){
   btn('clearVenue','Clear')+'</div><div id="suggestions" class="venue-options" aria-live="polite"></div><p id="chosenVenue" class="fine">'+E(d.venue?.address||'')+'</p>'+
   '<small>Venue search by Google Maps</small>'+
   '<label>Location note (optional)<textarea name="locationNote" rows="2" maxlength="300" aria-describedby="location-note-help" placeholder="e.g. Meet by the entrance">'+E(d.locationNote)+'</textarea></label>'+
-  '<small id="location-note-help" class="fine">Only you and the guest you accept can see this note.</small><details class="date-area"><summary>Area shown in Discovery</summary>'+
-  inpt('area','Area',d.area??'','maxlength="100" placeholder="Defaults to venue city"')+'</details>'+
+  '<small id="location-note-help" class="fine">Only you and the confirmed guest can see this note.</small>'+
+  '<div class="stack-fields"><strong>Area shown in Discovery</strong><p id="areaHint" class="fine">Select a venue to get a neighbourhood suggestion. If it is missing or unsuitable, search for a nearby neighbourhood.</p>'+
+  '<label>Find a neighbourhood or district<input id="areaQuery" autocomplete="off" maxlength="150"></label>'+
+  '<div id="areaSuggestions" class="venue-options" aria-live="polite"></div>'+
+  inpt('area','Confirm the neighbourhood name',d.area??'','maxlength="100" required aria-describedby="areaHint areaPreview"')+
+  '<p id="areaPreview" class="fine" aria-live="polite">'+(d.area?'Discovery will show: '+E(d.area)+(d.city?', '+E(d.city):''):'No area is selected.')+'</p>'+
+  '<input type="hidden" name="areaPlaceId" value="'+E(d.areaPlaceId??'')+'"></div>'+
   '<input type="hidden" name="country" value="'+E(country)+'"><input type="hidden" name="placeId" value="'+E(d.placeId??'')+'"><input type="hidden" name="timeZone" value="'+E(d.timeZone??zones[country]??'')+'"></fieldset><hr>'+
   '<div class="stack-fields">'+select('dateType','Date Type',T,d.dateType,true)+'<div data-custom-type'+(d.dateType==='Other'?'':' hidden')+'>'+
   inpt('customDateType','Enter your date type',d.customDateType,'maxlength="60"'+(d.dateType==='Other'?' required':''))+'</div>'+
   select('whoPays','Who Pays',PAY,d.whoPays,true)+select('openTo','Open To',OPEN,d.openTo,true)+select('prestige','Prestige',PRE,d.prestige,true)+
-  '<label>Other comments <span class="fine">(optional)</span><textarea name="comment" rows="3" maxlength="1000">'+E(d.comment)+'</textarea></label></div>',
+  '<label>Other comments <span class="fine">(optional, shown in Discovery)</span><textarea name="comment" rows="3" maxlength="1000" placeholder="Do not include the exact venue, address or a map link">'+E(d.comment)+'</textarea></label></div>',
   d.dateId?'Save changes':'Create Date')+'</div>';
 }
 
@@ -32,6 +37,7 @@ export function selectedVenue(form,p){
  fields.city.readOnly=!!p.city;
  if(!p.city){fields.city.placeholder='Enter the venue city';}
  fields.area.value='';
+ if(fields.areaPlaceId)fields.areaPlaceId.value='';
  fields.timeZone.value=p.timeZone||zones[p.country]||zones[fields.country.value]||'';
 }
 

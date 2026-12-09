@@ -1,21 +1,11 @@
 {
-  "mode": "release",
+  "mode": "verify",
   "functions": [
-    "getMyRelatedDate",
-    "listMyInteractions",
-    "listDiscoverableDates",
-    "getDiscoverableDate",
-    "getDiscoveryHostProfile",
-    "getDateProfilePhoto",
-    "getMyDate",
-    "listMyDates",
-    "searchVenues",
-    "getVenueDetails",
-    "createDate",
-    "updateMyDate",
-    "inviteToDate",
-    "acceptApplicant",
-    "cancelDate"
+    "getMyOnboarding",
+    "getMyPaymentStatus",
+    "stripeWebhook",
+    "advanceDateLifecycle",
+    "datelineApi"
   ],
-  "request": "Deploy reviewed Discovery areas and exact venue privacy"
+  "request": "Default to verification; a release requires an explicit request on main"
 }
