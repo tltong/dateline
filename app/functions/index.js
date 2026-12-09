@@ -87,3 +87,10 @@ exports.advanceDateLifecycle=onSchedule({schedule:'every 1 minutes',region:'asia
 exports.stripeWebhook=onRequest({region:'asia-southeast1',invoker:'public',cors:false,
   timeoutSeconds:10,maxInstances:2,...(!demo()?{secrets:[stripeTestWebhookSecret]}:{})},
   require('./features/payments/stripe_webhook/sandbox').createHandler({fulfill:stripeTest.fulfill}));
+
+
+// Harmless release check; does not read or write app data.
+exports.provisioningSmoke=onCall({region:'asia-southeast1',maxInstances:1},r=>{
+  if(!r.auth?.uid)throw new HttpsError('unauthenticated','Sign in first.');
+  return {ok:true};
+});
