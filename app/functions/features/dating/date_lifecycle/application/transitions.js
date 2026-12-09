@@ -5,6 +5,7 @@ const {move}=require('../../../payments/token_wallet/token_wallet_module');
 const {emit}=require('../../../notifications/notifications_module');
 const {add}=require('../../../chat/chat_module');
 const P=require('../../date_objects/date_objects_module');
+const {revealsVenue}=require('../../date_objects/domain/location_privacy');
 const {block,blocked}=require('../../../safety/safety_module');
 async function accountPair(t,u,v,now){
  const [a,b]=await Promise.all([t.get(accounts(u)),t.get(accounts(v))]);
@@ -36,6 +37,8 @@ function feature(store,clock) {
      const prior=await t.get(ref);
      if(prior){need(prior.d===d&&prior.kind===kind&&prior.guest===guest,'already-exists','Request ID already used.');return prior.result;}
      need(guest!==host||kind==='cancel','permission-denied','Use the host action for this date.');
+     if(text&&u===host&&current.state!=='confirmed')need(!revealsVenue(text,[current.placeId,current.locationNote]),
+      'invalid-argument','Leave addresses and map links out of notes before the guest confirms.');
      need(!P.terminal(current.state),'failed-precondition','This date is closed.');
      if(kind!=='cancel')need(now<P.cutoff(current),'failed-precondition','The confirmation cutoff has passed.');
      let next={...current,updatedAt:now};

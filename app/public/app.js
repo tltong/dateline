@@ -2,7 +2,8 @@ import {prepareProfilePhoto} from './features/accounts/profile_management/compon
 import {attachPhotoVerification} from './features/accounts/photo_verification/verification_ui.js';
 import {attachProfilePhotos,collectProfilePhotos,profileBadge} from './features/accounts/profile_management/components/photos.js';
 import {renderProfile,renderDeletion,handleProfileLocation} from './features/accounts/profile_management/profile_management_module.js';
-import {renderNewDate,renderEditDate,renderMyDates,selectedVenue} from './features/dating/date_objects/date_objects_module.js';
+import {renderNewDate,renderEditDate,renderMyDates} from './features/dating/date_objects/date_objects_module.js';
+import {attachVenuePicker,handleVenuePick} from './features/dating/date_objects/components/venue_picker.js';
 import {renderDiscovery,renderDatePreview} from './features/dating/date_discovery/date_discovery_module.js';
 import {renderInteractions,renderDateDetails,renderGuestProfile} from './features/dating/date_lifecycle/date_lifecycle_module.js';
 import {renderChat} from './features/chat/chat_module.js';
@@ -29,7 +30,7 @@ const fmt=(ms,z)=>new Date(ms).toLocaleString(undefined,{timeZone:z||'Asia/Kuala
 const thumb=(d,i=0)=>'<img class="thumb" alt="" data-date-photo="'+E(d)+'" data-index="'+i+'">';
 const tag=t=>t?'<span class="tag">'+E(t)+'</span>':'';
 const card=(d,action)=>{
- return '<article class="card">'+(d.host?.photo?thumb(d.dateId)+(d.host.mainPhotoVerified?tag('Photo verified'):''):'')+'<h3>'+E(d.customDateType||d.dateType)+'</h3><p>'+E(fmt(d.startsAt,d.timeZone))+' · '+E(d.area)+', '+E(d.city)+'</p><p>'+E(d.host?.displayName||'')+' '+profileBadge(d.host?.profileVerified)+tag(d.whoPays)+tag(d.prestige)+tag(d.openTo)+tag(d.status||d.state)+'</p>'+(d.comment?'<p>'+E(d.comment)+'</p>':'')+btn(action,'Open date','data-id="'+E(d.dateId)+'"')+'</article>';
+ return '<article class="card">'+(d.host?.photo?thumb(d.dateId)+(d.host.mainPhotoVerified?tag('Photo verified'):''):'')+'<h3>'+E(d.customDateType||d.dateType)+'</h3><p>'+E(fmt(d.startsAt,d.timeZone))+(d.area?' · '+E(d.area)+(d.city?', '+E(d.city):''):'')+'</p><p>'+E(d.host?.displayName||'')+' '+profileBadge(d.host?.profileVerified)+tag(d.whoPays)+tag(d.prestige)+tag(d.openTo)+tag(d.status||d.state)+'</p>'+(d.comment?'<p>'+E(d.comment)+'</p>':'')+btn(action,'Open date','data-id="'+E(d.dateId)+'"')+'</article>';
 };
 function setNav(){
  if(!user){nav.replaceChildren();return;}
@@ -78,30 +79,7 @@ function timezoneMoment(local,zone){
  if(match.length!==1)throw new Error('That local time is ambiguous or invalid. Choose a different time.');
  return match[0];
 }
-let venueTimer,venueSeq=0,venueToken;
-function attachVenue(){
- const q=root.querySelector('#venueQuery');if(!q)return;venueToken=rid();
- const f=q.form,custom=f.querySelector('[data-custom-type]');
- f.elements.dateType.addEventListener('change',()=>{
-  const other=f.elements.dateType.value==='Other';custom.hidden=!other;f.elements.customDateType.required=other;
- });
- const today=new Intl.DateTimeFormat('en-CA',{timeZone:f.elements.timeZone.value||'Asia/Kuala_Lumpur',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
- f.elements.day.min=today;
- q.addEventListener('input',()=>{
-  clearTimeout(venueTimer);const seq=++venueSeq;
-  const container=root.querySelector('#suggestions');container.replaceChildren();
-  f.elements.placeId.value='';f.elements.city.value='';f.elements.city.readOnly=true;f.elements.area.value='';
-  root.querySelector('#chosenVenue').textContent='';
-  if(q.value.trim().length<3)return;
-  venueTimer=setTimeout(async()=>{
-   try{
-    const results=await call('searchVenues',{input:q.value,sessionToken:venueToken});
-    if(!q.isConnected||seq!==venueSeq)return;
-    container.innerHTML=results.map(r=>btn('venue',r.label,'data-place="'+E(r.placeId)+'" data-venue-label="'+E(r.label)+'"')).join('')||'No venues found.';
-   }catch(e){if(q.isConnected&&seq===venueSeq)status.textContent=e.message;}
-  },350);
- });
-}
+const venueUi={root,status,call,btn,E,rid};
 function rowDates(rows,a){return rows.map(d=>card(d,a)).join('')||'<p class="empty">No dates to show.</p>';}
 const renderers={profile:renderProfile,deleteConfirm:renderDeletion,discover:renderDiscovery,datePreview:renderDatePreview,
  mine:renderMyDates,newDate:renderNewDate,editDate:renderEditDate,dateDetail:renderDateDetails,guestProfile:renderGuestProfile,
@@ -129,7 +107,7 @@ async function render(){
   const html=await renderer({view,ctx,state,user,filter,call,current,useEmulators,
     ui:{E,form,fields,inpt,select,btn,tag,fmt,rowDates,actionForm,T,PAY,OPEN,PRE}});
   if(!current())return;
-  show(html);loadThumbs();attachVenue();const releasePhotos=attachProfilePhotos(root,call);
+  show(html);loadThumbs();attachVenuePicker(venueUi);const releasePhotos=attachProfilePhotos(root,call);
   const releaseVerification=view==='profile'?attachPhotoVerification(root,{state,call,onVerified:async()=>{
     try{
       if(ctx.editProfile||!state.complete){
@@ -199,16 +177,7 @@ async function click(b){
    root.querySelector('#more').innerHTML=r.next?btn('more','More dates'):'';loadThumbs();return;
  }
  if(a==='editProfileView'||a==='viewProfile'){ctx.editProfile=a==='editProfileView';return render();}
- if(a==='clearVenue'){const q=root.querySelector('#venueQuery');q.value='';q.dispatchEvent(new Event('input'));venueToken=rid();q.focus();return;}
- if(a==='venue'){
-   const seq=venueSeq;
-   const p=await call('getVenueDetails',{placeId:b.dataset.place,sessionToken:venueToken});
-   if(!b.isConnected||seq!==venueSeq)return;
-   const f=root.querySelector('#date');selectedVenue(f,p);
-   root.querySelector('#venueQuery').value=p.venue||b.dataset.venueLabel;
-   root.querySelector('#chosenVenue').textContent=p.address??'';
-   root.querySelector('#suggestions').replaceChildren();venueToken=rid();return;
- }
+ if(['clearVenue','venue','discoveryArea'].includes(a))return handleVenuePick(venueUi,a,b);
 
 }
 async function saveProfileForm(fields,editing,requirePhoto=editing){
@@ -237,9 +206,9 @@ async function submit(f){
  if(f.id==='date'){
    const {day,time,countryDisplay,...details}=x;
    if(!details.placeId)throw new Error('Select a venue from the Google Maps suggestions.');
-   if(!details.city.trim())throw new Error('Enter the venue city.');
+   if(!details.area.trim())throw new Error('Confirm a neighbourhood or district for Discovery.');
    const localTime=day+'T'+time;
-   const date={...details,city:details.city.trim(),area:details.area.trim()||details.city.trim(),localTime,startsAt:timezoneMoment(localTime,details.timeZone)};
+   const date={...details,city:details.city.trim(),area:details.area.trim(),localTime,startsAt:timezoneMoment(localTime,details.timeZone)};
    const r=await call(view==='editDate'?'updateMyDate':'createDate',{date,dateId:ctx.date?.dateId,requestId:f.dataset.requestId??=rid()});
    return screen('dateDetail',{dateId:r.dateId??ctx.date.dateId});
  }

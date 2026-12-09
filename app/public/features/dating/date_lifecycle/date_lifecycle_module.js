@@ -15,9 +15,10 @@ export async function renderDateDetails({view,ctx,state,user,filter,call,current
  let html='';
 
    const d=await call('getMyRelatedDate',{dateId:ctx.dateId});if(!current())return "";ctx.date=d;
-   html='<h1>'+E(d.customDateType||d.dateType)+'</h1><p>'+E(fmt(d.startsAt,d.timeZone))+' · '+E(d.area)+' '+tag(d.state)+tag(d.status)+'</p><p>'+E(d.venue?.venue||'')+' '+E(d.venue?.address||'')+'</p>'+
+   html='<h1>'+E(d.customDateType||d.dateType)+'</h1><p>'+E(fmt(d.startsAt,d.timeZone))+(d.area?' · '+E(d.area):'')+' '+tag(d.state)+tag(d.status)+'</p><p>'+E(d.venue?.venue||'')+' '+E(d.venue?.address||'')+'</p>'+
    (d.locationNote?'<p class="date-location-note"><strong>Location note:</strong> '+E(d.locationNote)+'</p>':'')+'<p>'+E(d.comment)+'</p>';
    if(d.viewerIsHost){
+     if(!d.area&&['active','applied'].includes(d.state))html+='<p>This listing is hidden from Discovery until its neighbourhood is verified.'+(d.locked?' This listing can no longer be edited.':' Edit the date to choose a neighbourhood.')+'</p>';
      if(!d.locked&&['active','applied'].includes(d.state))html+=btn('editDate','Edit date');
      if(['active','applied','accepted','confirmed'].includes(d.state)&&Date.now()<d.startsAt)html+=actionForm('Cancel date','cancelDate');
      if(['active','applied'].includes(d.state))html+=form('invite',inpt('guestId','Invite by account ID','','required')+inpt('message','Optional note'),'Invite');
@@ -27,7 +28,7 @@ export async function renderDateDetails({view,ctx,state,user,filter,call,current
         (p.status==='applied'&&['active','applied'].includes(d.state)?actionForm('Accept for 1 token','acceptApplicant',p.guestId):'')+'</article>';
      }
    }else{
-     if(d.state==='accepted'&&d.status==='accepted')html+='<p>Confirm by '+E(fmt(d.cutoff,d.timeZone))+'.</p>'+actionForm('Confirm for 1 token','confirmDate')+actionForm('Decline','declineAcceptance');
+     if(d.state==='accepted'&&d.status==='accepted')html+='<p>The exact venue appears after you confirm.</p><p>Confirm by '+E(fmt(d.cutoff,d.timeZone))+'.</p>'+actionForm('Confirm for 1 token','confirmDate')+actionForm('Decline','declineAcceptance');
      if(d.state==='confirmed'&&d.status==='confirmed')html+=actionForm('Cancel date','cancelDate');
      if(d.status==='invited'&&['active','applied'].includes(d.state))html+=actionForm('Apply','applyForDate')+actionForm('Decline invitation','declineInvitation');
      html+=btn('chat','View thread','data-guest="'+E(user.uid)+'"')+btn('block','Review block','data-guest="'+E(d.hostUid)+'"')+btn('reportDate','Report date');

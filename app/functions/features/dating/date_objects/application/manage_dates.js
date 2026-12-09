@@ -1,9 +1,10 @@
 'use strict';
-const {id,need,optional,str}=require('../../../../shared/errors');
-const {accounts,drafts,eligible,profiles,requireComplete,requireEligible}=require('../../../accounts/onboarding/onboarding_module');
+const {id,need,optional}=require('../../../../shared/errors');
+const {accounts,eligible,profiles,requireComplete}=require('../../../accounts/onboarding/onboarding_module');
 const {publicProfile}=require('../../../accounts/photo_verification/verification_records');
 const {blocked}=require('../../../safety/safety_module');
 const P={...require('../domain/date_policy'),...require('../infrastructure/date_records')};
+const {checkPublicCopy,participantCanSeeVenue}=require('../domain/location_privacy');
 const hostDate=(u,d)=>P.hostDates(u)+'/'+d;
 function feature(store,places,media,life,clock,discovery=require('../../date_discovery/date_discovery_module').feature(store,clock)){
  const {discoveryContext,viewable}=discovery;
@@ -19,17 +20,28 @@ function feature(store,places,media,life,clock,discovery=require('../../date_dis
    need(host||(!needHost&&p),'not-found','Date not found.');
    return {v,host,p};
  }
+ async function venueAllowed(u,v,p){
+   return !v?.hidden&&!!v&&participantCanSeeVenue(v,u,p)&&
+     [await store.get(accounts(u)),await store.get(accounts(v.hostUid))].every(a=>eligible(a,clock()))&&
+     !await blocked(store,u,v.hostUid);
+ }
  async function userDate(u,d,own=false){
    const {v,host,p}=await authorized(store,u,d,own);
    const data={...P.visible(v,d,await hostInfo(u,v),p?.status??null),hostUid:v.hostUid, state:v.state,locked:v.locked,
      cutoff:P.cutoff(v),selectedGuest:host?v.selectedGuest:null,viewerIsHost:host,applicationCount:host?v.applicationCount:undefined};
    if(!host&&['confirmed','completed','cancelled'].includes(v.state)&&v.selectedGuest!==u&&p?.status==='applied')data.status='closed';
-   // Strip private venue data from all non-participant Discovery views.
-   // Existing histories remain readable; a block/suspension can still prevent revealing a venue anew.
-   if(host||v.selectedGuest===u&&['accepted','confirmed','completed'].includes(v.state)&&!await blocked(store,u,v.hostUid)){
-     data.placeId=v.placeId;
-     if(v.locationNote)data.locationNote=v.locationNote;
-     try{data.venue=await places.venueForGuest(v.placeId);}catch{data.venue=null;}
+   if(host){data.comment=v.comment;data.customDateType=v.customDateType;data.areaPlaceId=v.areaPlaceId??'';}
+   if(!host&&!data.area)data.city='';
+   // Gate exact venue and the private note before any provider lookup.
+   if(host||await venueAllowed(u,v,p)){
+     let venue;
+     try{venue=await places.venueForGuest(v.placeId);}catch{venue=null;}
+     // A cancellation or block may have occurred while Google was responding.
+     if(host||await venueAllowed(u,await store.get(P.datePath(d)),await store.get(P.pair(d,u)))){
+       data.placeId=v.placeId;
+       if(v.locationNote)data.locationNote=v.locationNote;
+       data.venue=venue;
+     }
    }
    return Object.fromEntries(Object.entries(data).filter(([,v])=>v!==undefined));
  }
@@ -37,10 +49,12 @@ function feature(store,places,media,life,clock,discovery=require('../../date_dis
    const d=P.normalize(input,clock());
    const p=await store.get(profiles(u));
    need(p?.country===d.country,'invalid-argument','Use your profile country.');
-   const place=await places.resolveVenueForDate(u,{placeId:d.placeId});
+   const areaPlaceId=optional(input.areaPlaceId,300);
+   const place=await places.resolveVenueForDate(u,{placeId:d.placeId,area:d.area,areaPlaceId});
    need(place.placeId===d.placeId&&place.country===d.country,'invalid-argument','The venue does not match the country.');
    if(place.timeZone)need(place.timeZone===d.timeZone,'invalid-argument','Use the venue time zone.');
-   return d;
+   checkPublicCopy(d,place.venueTerms??[]);
+   return {...d,city:place.city,cityKey:P.cityKey(d.country,place.city),area:place.area,areaPlaceId,areaReviewed:true};
  }
  async function listRefs(u,kind,before){
    const rows=await store.list(kind==='host'?P.hostDates(u):P.related(u),{
