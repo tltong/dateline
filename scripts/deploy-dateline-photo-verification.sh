@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time production bootstrap or limited-account pilot. Never deploys Hosting.
+# Production bootstrap, limited-account pilot, or public rollout. Never deploys Hosting.
 set -euo pipefail
 PROJECT=dateline-bb0ff
 REGION=asia-southeast1
@@ -8,7 +8,12 @@ AWS_ACCOUNT=446731258910
 EXISTING=(getMyOnboarding saveProfileDraft completeProfile updateMyProfile getDiscoverableDate listDiscoverableDates getDiscoveryHostProfile getApplicantProfile deleteMyAccount)
 NEW=(startPhotoVerification finishPhotoVerification)
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-if [[ "$#" -ne 0 ]]; then echo "Run this script without arguments." >&2; exit 2; fi
+public=false
+case "$#:${1:-}" in
+  0:) ;;
+  1:--public) public=true ;;
+  *) echo "Usage: $0 [--public]" >&2; exit 2 ;;
+esac
 cd "$ROOT/app"
 for c in gcloud node npm npx python3 curl; do command -v "$c" >/dev/null || { echo "Missing $c." >&2; exit 2; }; done
 node -e 'if (+process.versions.node.split(".")[0] < 22) { console.error("Use Node.js 22 or later."); process.exit(2); }'
@@ -24,10 +29,16 @@ node --test scripts/*.test.mjs
 
 echo "Only the two new and nine related app functions will be deployed to $PROJECT."
 echo 'Does not change Hosting, data, payments, secrets, or the project IAM policy.'
-echo 'Leave the pilot ID blank to deploy with verification off for everyone.'
-echo 'Or enter the Firebase ID of a consenting Dateline test account (shown as the invite ID in Profile).'
-read -r -p 'Pilot Firebase user ID (optional): ' pilot
-if [[ -n "$pilot" && ! "$pilot" =~ ^[A-Za-z0-9_-]{1,128}$ ]]; then echo 'Invalid pilot ID. No deployment.' >&2; exit 2; fi
+pilot=
+if [[ "$public" == true ]]; then
+  echo 'Public rollout: optional AWS photo verification for eligible signed-in Dateline users.'
+  echo 'Before real-user capture, review AWS data-use settings and the in-app consent notice.'
+else
+  echo 'Leave the pilot ID blank to deploy with verification off for everyone.'
+  echo 'Or enter the Firebase ID of a consenting Dateline test account (shown as the invite ID in Profile).'
+  read -r -p 'Pilot Firebase user ID (optional): ' pilot
+  if [[ -n "$pilot" && ! "$pilot" =~ ^[A-Za-z0-9_-]{1,128}$ ]]; then echo 'Invalid pilot ID. No deployment.' >&2; exit 2; fi
+fi
 read -r -p "Type $PROJECT to deploy these functions: " confirm
 [[ "$confirm" == "$PROJECT" ]] || { echo 'Cancelled.'; exit 2; }
 umask 077
@@ -38,10 +49,10 @@ trap 'rm -f -- "$ENVFILE"; rm -rf -- "$temp"' EXIT
 for fn in "${EXISTING[@]}"; do
   gcloud functions describe "$fn" --gen2 --region="$REGION" --project="$PROJECT" --format=json > "$temp/$fn.json"
 done
-python3 - "$temp" "$RUNTIME" "$ENVFILE" "$PROJECT" "$pilot" "$AWS_ACCOUNT" <<'PYCONF'
+python3 - "$temp" "$RUNTIME" "$ENVFILE" "$PROJECT" "$pilot" "$AWS_ACCOUNT" "$public" <<'PYCONF'
 import json,re,sys
 from pathlib import Path
-temp,runtime,file,project,pilot,account=sys.argv[1:]
+temp,runtime,file,project,pilot,account,public=sys.argv[1:]
 managed={"DATELINE_RUNTIME_ACCOUNT","DATELINE_PHOTO_VERIFICATION_ENABLED",
          "DATELINE_PHOTO_VERIFICATION_PUBLIC","DATELINE_PHOTO_VERIFICATION_PILOT_UIDS",
          "DATELINE_AWS_REGION","DATELINE_AWS_BACKEND_ROLE_ARN","DATELINE_AWS_CAMERA_ROLE_ARN","DATELINE_AWS_AUDIENCE"}
@@ -63,8 +74,8 @@ for fp in sorted(Path(temp).glob("*.json")):
 keep.setdefault("MEDIA_BUCKET",project+".firebasestorage.app")
 keep.update({
  "DATELINE_RUNTIME_ACCOUNT":runtime,
- "DATELINE_PHOTO_VERIFICATION_ENABLED":"true" if pilot else "false",
- "DATELINE_PHOTO_VERIFICATION_PUBLIC":"false",
+ "DATELINE_PHOTO_VERIFICATION_ENABLED":"true" if pilot or public=="true" else "false",
+ "DATELINE_PHOTO_VERIFICATION_PUBLIC":public,
  "DATELINE_AWS_REGION":"ap-southeast-5",
  "DATELINE_AWS_BACKEND_ROLE_ARN":f"arn:aws:iam::{account}:role/DatelinePhotoVerificationBackend",
  "DATELINE_AWS_CAMERA_ROLE_ARN":f"arn:aws:iam::{account}:role/DatelinePhotoVerificationCamera",
@@ -88,11 +99,11 @@ mkdir "$temp/current"
 for fn in "${NEW[@]}" "${EXISTING[@]}"; do
   gcloud functions describe "$fn" --gen2 --region="$REGION" --project="$PROJECT" --format=json > "$temp/current/$fn.json"
 done
-python3 - "$temp/current" "$RUNTIME" "$started" "$pilot" <<'PYCHECK'
+python3 - "$temp/current" "$RUNTIME" "$started" "$pilot" "$public" <<'PYCHECK'
 from datetime import datetime
 import json,sys
 from pathlib import Path
-folder,runtime,started,pilot=sys.argv[1:]
+folder,runtime,started,pilot,public=sys.argv[1:]
 stamp=lambda t:datetime.fromisoformat(t.replace("Z","+00:00"))
 for p in sorted(Path(folder).glob("*.json")):
     f=json.loads(p.read_text())
@@ -100,8 +111,8 @@ for p in sorted(Path(folder).glob("*.json")):
     env=service.get("environmentVariables",{})
     checks=(f.get("state")=="ACTIVE",service.get("serviceAccountEmail")==runtime,
             stamp(f["updateTime"])>=stamp(started),
-            env.get("DATELINE_PHOTO_VERIFICATION_PUBLIC")=="false",
-            env.get("DATELINE_PHOTO_VERIFICATION_ENABLED")==("true" if pilot else "false"),
+            env.get("DATELINE_PHOTO_VERIFICATION_PUBLIC")==public,
+            env.get("DATELINE_PHOTO_VERIFICATION_ENABLED")==("true" if pilot or public=="true" else "false"),
             env.get("DATELINE_PHOTO_VERIFICATION_PILOT_UIDS","")==pilot)
     if not all(checks): raise SystemExit("Backend deploy not verified for "+p.stem)
     print(p.stem+": active; rollout settings verified")
@@ -112,5 +123,5 @@ for fn in "${NEW[@]}"; do
   [[ "$http" == 401 ]]
   python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["error"]["status"]=="UNAUTHENTICATED"' "$temp/callable"
 done
-if [[ -n "$pilot" ]]; then mode=one-account-pilot; else mode=off; fi
+if [[ "$public" == true ]]; then mode=public; elif [[ -n "$pilot" ]]; then mode=one-account-pilot; else mode=off; fi
 echo "Dateline photo backend verified: $mode; Hosting unchanged."

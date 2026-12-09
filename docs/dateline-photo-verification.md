@@ -56,7 +56,10 @@ Run `bash scripts/deploy-dateline-photo-verification.sh` in an authorized
 Google Cloud Shell from a clean checkout. Leave the pilot UID blank to provision
 the backend with verification off, or enter a consenting test account’s UID.
 The script does not publish Hosting. Do not publish Hosting until it verifies
-the scoped backend deployment. No public rollout is included.
+the scoped backend deployment. For an explicitly authorized public rollout,
+run the same script with `--public` instead; no pilot UID is requested.
+Existing user and project-wide limits continue to apply. The success line
+confirms the rollout configuration and authentication gates, not a live AWS capture.
 
 ## Release gates
 
@@ -73,8 +76,8 @@ the scoped backend deployment. No public rollout is included.
 3. Review AWS AI services data settings and applicable personal data obligations
    before real-user testing. Do not configure an audit image bucket.
 4. Deploy the two callables and existing updated profile, Discovery and deletion
-   reads/writes before the Hosting UI, with the feature disabled until the pilot
-   is authorized. For rollback, turn off the flag or revert Hosting; existing
+   reads/writes before the Hosting UI, with the feature off by default, a consenting pilot UID for limited access,
+   or the explicit `--public` option for an authorized public rollout. For rollback, turn off the flag or revert Hosting; existing
    verified photos still display badge state while verification is disabled.
 
 References: [Google identity federation to AWS](https://aws.amazon.com/blogs/security/access-aws-using-a-google-cloud-platform-native-workload-identity/),
