@@ -1,11 +1,9 @@
 {
-  "mode": "verify",
+  "mode": "release",
   "functions": [
-    "getMyOnboarding",
-    "getMyPaymentStatus",
-    "stripeWebhook",
-    "advanceDateLifecycle",
-    "datelineApi"
+    "saveProfileDraft",
+    "completeProfile",
+    "updateMyProfile"
   ],
-  "request": "Default to verification; a release requires an explicit request on main"
+  "request": "Release one required photo and profile replacement fix"
 }

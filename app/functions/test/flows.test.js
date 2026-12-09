@@ -370,3 +370,21 @@ test('photo verification rollout is off by default and pilot access is scoped to
  assert.equal((await own.getMyOnboarding('host')).photoVerificationAvailable,true);
  assert.equal((await own.getMyOnboarding('host2')).photoVerificationAvailable,false);
 });
+
+test('one uploaded photo completes a profile, and the only saved photo can be replaced',async()=>{
+ const db=memory();
+ let allowed=new Set(PHOTOS.slice(0,2));
+ const a=Accounts.feature(db,{check:async(_,id)=>allowed.has(id)},()=>T);
+ const profile={displayName:'One',fullName:'Private',gender:'Man',country:'MY',city:'KL'};
+ await a.initializeAccount('solo',{birthYear:1990});
+ await a.saveProfileDraft('solo',{profile});
+ assert.deepEqual(await a.completeProfile('solo'),{complete:false,missing:['photo']});
+ await a.saveProfileDraft('solo',{profile:{...profile,photos:[PHOTOS[0]]}});
+ assert.equal((await a.completeProfile('solo')).complete,true);
+ await assert.rejects(a.updateMyProfile('solo',{profile:{...profile,photos:[]}}),/at least one/);
+ await assert.rejects(a.updateMyProfile('solo',{profile:{...profile,photos:[PHOTOS[2]]}}),{code:'failed-precondition'});
+ assert.deepEqual((await a.getMyOnboarding('solo')).draft.photos,[PHOTOS[0]]);
+ assert.deepEqual((await a.updateMyProfile('solo',{profile:{...profile,photos:[PHOTOS[1]]}})).draft.photos,[PHOTOS[1]]);
+ assert.deepEqual((await db.get(Accounts.profiles('solo'))).photos,[PHOTOS[1]]);
+ await assert.rejects(a.updateMyProfile('solo',{profile:{...profile,photos:[...PHOTOS,'4'.repeat(36)]}}),/up to three/);
+});
