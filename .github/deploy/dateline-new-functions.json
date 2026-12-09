@@ -1,9 +1,3 @@
 {
-  "mode": "create",
-  "name": "dateline-api-provisioning-smoke",
-  "entryPoint": "provisioningSmoke",
-  "access": "firebase-callable",
-  "settings": {
-    "DATELINE_FEATURE_PROVISIONING_SMOKE": "enabled"
-  }
+  "mode": "verify"
 }
