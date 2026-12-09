@@ -1,16 +1,18 @@
 const indexes=[0,1,2];
 const mediaTypes='image/jpeg,image/png,image/webp';
 const thumbs=(i,attrs)=>'<img alt="" data-profile-image '+attrs+' data-index="'+i+'">';
-export function profileGallery(indexes,attrs=()=>'',title='Profile'){
+export const profileBadge=on=>on?'<span class="tag" title="At least one profile photo matches a live selfie.">Profile verified</span>':'';
+const photoBadge=on=>on?'<span class="tag" data-photo-verified>Photo verified</span>':'';
+export function profileGallery(indexes,attrs=()=>'',title='Profile',verified=[]){
  return indexes.length?'<div class="profile-carousel" aria-label="'+title+' photos">'+indexes.map(i=>
-  '<button class="profile-slide" type="button" data-open-photo aria-label="Enlarge photo '+(i+1)+'">'+thumbs(i,attrs(i))+'</button>').join('')+'</div>':
+  '<button class="profile-slide" type="button" data-open-photo aria-label="Enlarge photo '+(i+1)+'">'+thumbs(i,attrs(i))+photoBadge(verified[i])+'</button>').join('')+'</div>':
   '<p class="fine">No photos uploaded.</p>';
 }
-export function profileEditorPhotos(saved){
+export function profileEditorPhotos(saved,verified=[],canVerify=false){
  return '<section class="editor-photos"><h2>Photos</h2><p class="fine">Three photos are required. The first is your main photo.</p><div class="photo-tiles">'+
  indexes.map(i=>'<div class="photo-tile" data-photo-slot="'+i+'"><button type="button" class="photo-tile-preview" data-open-photo aria-label="Enlarge photo '+(i+1)+'"'+(saved[i]?'':' hidden')+'>'+
  thumbs(i,saved[i]?'data-own-photo':'')+'</button><label class="photo-pick">'+(saved[i]?'Replace':'Add')+' '+(i===0?'main photo':'photo '+(i+1))+
- '<input type="file" name="photo'+i+'" accept="'+mediaTypes+'"></label><button type="button" data-remove-photo'+(saved[i]?'':' hidden')+'>Remove</button><input name="removePhoto'+i+'" type="hidden" value=""></div>').join('')+'</div></section>';
+ '<input type="file" name="photo'+i+'" accept="'+mediaTypes+'"></label><button type="button" data-remove-photo'+(saved[i]?'':' hidden')+'>Remove</button>'+photoBadge(saved[i]&&verified[i])+(saved[i]&&canVerify&&!verified[i]?'<button type="button" data-verify-photo="'+i+'">Verify photo</button>':'')+'<input name="removePhoto'+i+'" type="hidden" value=""></div>').join('')+'</div></section>';
 }
 export function profileRows(p,E,labels={}){
  const rows=Object.entries({gender:'Gender',height:'Height',education:'Education',occupation:'Occupation',religion:'Religion',datingPreference:'Dating preference',country:'Country',city:'City',aboutMe:'About',...labels});
@@ -44,8 +46,9 @@ export function attachProfilePhotos(root,call){
   for(const tile of editor.querySelectorAll('[data-photo-slot]')){
    const file=tile.querySelector('input[type=file]'),removed=tile.querySelector('input[type=hidden]'),pic=tile.querySelector('img'),preview=tile.querySelector('[data-open-photo]'),remove=tile.querySelector('[data-remove-photo]');
    const release=()=>{if(urls.delete(pic.src))URL.revokeObjectURL(pic.src);};
-   file.addEventListener('change',()=>{if(!file.files.length)return;release();const blob=URL.createObjectURL(file.files[0]);urls.add(blob);pic.src=blob;preview.hidden=false;remove.hidden=false;removed.value='';});
-   remove.addEventListener('click',()=>{release();file.value='';pic.removeAttribute('src');preview.hidden=true;remove.hidden=true;removed.value='1';});
+   const hideVerification=()=>{for(const el of tile.querySelectorAll('[data-verify-photo],[data-photo-verified]'))el.hidden=true;};
+   file.addEventListener('change',()=>{if(!file.files.length)return;hideVerification();release();const blob=URL.createObjectURL(file.files[0]);urls.add(blob);pic.src=blob;preview.hidden=false;remove.hidden=false;removed.value='';});
+   remove.addEventListener('click',()=>{hideVerification();release();file.value='';pic.removeAttribute('src');preview.hidden=true;remove.hidden=true;removed.value='1';});
   }
  }
  if(!root.querySelector('[data-open-photo]'))return ()=>{};

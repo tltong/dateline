@@ -1,13 +1,15 @@
 'use strict';
 const {id,need,str}=require('../../../../shared/errors');
 const {accounts,drafts,eligible,profiles,requireEligible}=require('../../../accounts/onboarding/onboarding_module');
+const {badgeView,publicProfile}=require('../../../accounts/photo_verification/verification_records');
 const {blocked}=require('../../../safety/safety_module');
 const P=require('../../date_objects/date_objects_module');
+function hostCard(p){const b=badgeView(p.photos,p.verifiedPhotos);return {displayName:p.displayName,photo:!!p.photos?.[0],profileVerified:b.profileVerified,mainPhotoVerified:!!b.photoVerified[0]};}
 function feature(store,clock){
  async function hostInfo(u,d){
    const p=await store.get(profiles(d.hostUid));
    if(!p||p.hidden)return {displayName:p?.hidden?'Profile unavailable':'Deleted account',photo:false};
-   return {displayName:p.displayName,photo:!!p.photos?.[0]};
+   return hostCard(p);
  }
  async function viewable(u,x,now,a,gender,windows){
    if(!x||x.hidden||!P.isOpen(x)||now>=P.cutoff(x)||x.hostUid===u)return false;
@@ -29,8 +31,8 @@ function feature(store,clock){
    need(await viewable(u,v,now,a,gender,windows),'not-found','Date unavailable.');
    const profile=await store.get(profiles(v.hostUid));
    need(profile&&!profile.hidden,'not-found','Date unavailable.');
-   return {...P.visible(v,d,{displayName:profile.displayName,photo:!!profile.photos?.[0]},(await store.get(P.pair(d,u)))?.status??null),
-     profile:{...profile,photos:profile.photos.map((_,i)=>i)}};
+   return {...P.visible(v,d,hostCard(profile),(await store.get(P.pair(d,u)))?.status??null),
+     profile:publicProfile(profile)};
  }
  return {viewable,discoveryContext,getDiscoverableDate,
    async listDiscoverableDates(u,x){
@@ -65,7 +67,7 @@ function feature(store,clock){
      const {a,gender,windows}=await discoveryContext(u,date?.startsAt??now,date?.startsAt??now);
      need(await viewable(u,date,now,a,gender,windows),'not-found','Profile unavailable.');
      const p=await store.get(profiles(date.hostUid));need(p,'not-found','Profile unavailable.');
-     return {...p,photos:p.photos.map((_,i)=>i)};
+     return publicProfile(p);
    },
  };
 }

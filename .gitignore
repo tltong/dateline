@@ -80,3 +80,6 @@ firebase-debug*.log
 gha-creds-*.json
 functions/.env*
 functions/.secret.local
+
+# Generated browser camera bundle
+/app/public/utils/camera/dist/

@@ -1,4 +1,4 @@
-import {profileGallery,profileEditorPhotos,profileRows} from './components/photos.js';
+import {profileGallery,profileEditorPhotos,profileRows,profileBadge} from './components/photos.js';
 // Choices match the original Flutter sign-up. Keep stored gender and country codes
 // stable because Discovery and Google Places use them.
 const profileChoices={
@@ -22,9 +22,10 @@ export function renderProfile({state,user,ui,ctx={}}){
  const age=form('age',inpt('birthYear','Private birth year',state.birthYear??'','type="number" required min="1900"')+(state.eligible?'':'<p>Choose a birth year to check eligibility. You must turn 19 or older this calendar year.</p>'),state.registered?'Update birth year':'Finish registration');
  const account=(state.registered?'<details class="panel"><summary>Private account settings</summary><p class="fine">Your invite ID: '+E(user.uid)+'</p>'+age+btn('deletePreview','Review account deletion')+'</details>':age);
  if(!state.eligible)return '<h1>Profile</h1><div class="original-layout">'+age+(state.registered?btn('deletePreview','Review account deletion'):'')+'</div>';
- if(!editing)return '<h1>My Profile</h1><div class="original-layout"><section class="panel">'+profileGallery(saved.map((_,i)=>i),()=> 'data-own-photo')+
-  '<h2 class="profile-name">'+E(p.displayName)+'</h2>'+profileRows(p,E)+'<div class="actions">'+btn('editProfileView','Edit Profile')+'</div></section>'+account+'</div>';
- const body=profileEditorPhotos(saved)+'<hr><div class="stack-fields">'+pick('gender','Gender')+
+ if(!editing)return '<h1>My Profile</h1><div class="original-layout"><section class="panel">'+profileGallery(saved.map((_,i)=>i),()=> 'data-own-photo','Profile',state.photoVerified)+
+  (state.photoVerificationAvailable&&saved.some((_,i)=>!state.photoVerified?.[i])?'<button type="button" data-verify-photo>Verify a photo</button>':'')+
+  '<h2 class="profile-name">'+E(p.displayName)+'</h2>'+profileBadge(state.profileVerified)+profileRows(p,E)+'<div class="actions">'+btn('editProfileView','Edit Profile')+'</div></section>'+account+'</div>';
+ const body=profileEditorPhotos(saved,state.photoVerified,state.photoVerificationAvailable)+'<hr><div class="stack-fields">'+pick('gender','Gender')+
   inpt('height','Height (cm)',p.height??'','type="number"')+inpt('fullName','Full name (private)',p.fullName)+inpt('displayName','Display name',p.displayName)+
   pick('education','Education',true)+inpt('occupation','Occupation',p.occupation)+pick('religion','Religion',true)+pick('datingPreference','Dating preference',true)+
   '<label>About you<textarea name="aboutMe" rows="3" maxlength="1500">'+E(p.aboutMe)+'</textarea></label><hr><h2>Location</h2>'+

@@ -22,9 +22,22 @@ const stripeTest=require('./features/payments/token_wallet/application/stripe_te
     return new (require('stripe'))(key,{maxNetworkRetries:1,timeout:12000});
   }
 });
+const faceEnabled=()=>!demo()&&process.env.DATELINE_PHOTO_VERIFICATION_ENABLED==='true';
+let faceProvider;
+const photoVerification=require('./features/accounts/photo_verification/photo_verification_module').feature({
+  store,media,clock,enabled:faceEnabled,provider:()=>faceProvider??=
+    require('./utils/rekognition/photo_verifier').createRekognitionVerifier({
+      region:process.env.DATELINE_AWS_REGION,
+      backendRoleArn:process.env.DATELINE_AWS_BACKEND_ROLE_ARN,
+      cameraRoleArn:process.env.DATELINE_AWS_CAMERA_ROLE_ARN,
+      audience:process.env.DATELINE_AWS_AUDIENCE,
+      projectId:process.env.GCLOUD_PROJECT??process.env.GOOGLE_CLOUD_PROJECT
+    })
+});
 const endpoints={
+  ...photoVerification,
   ...require('./features/accounts/profile_management/profile_location').feature(store,createReverseGeocoder(),clock),
-  ...accounts.feature(store,media,clock),
+  ...accounts.feature(store,media,clock,faceEnabled),
   ...require('./features/dating/date_objects/date_objects_module').feature(store,places,media,life,clock,discovery),
   listDiscoverableDates:discovery.listDiscoverableDates,getDiscoverableDate:discovery.getDiscoverableDate,getDiscoveryHostProfile:discovery.getDiscoveryHostProfile,
   ...require('./features/payments/token_wallet/token_wallet_module').feature(store,clock,stripeEnabled),
@@ -47,7 +60,8 @@ for (const [name,handle] of Object.entries(endpoints)) {
  exports[name]=onCall({region:'asia-southeast1',maxInstances:10,
    ...(!demo()&&withPlaces.has(name)?{secrets:[placesKey]}:{}),
    ...(!demo()&&name==='suggestProfileLocation'?{secrets:[geocodingKey]}:{}),
-   ...(!demo()&&name==='startTokenPurchase'?{secrets:[stripeTestKey]}:{})},async r=>{
+   ...(!demo()&&name==='startTokenPurchase'?{secrets:[stripeTestKey]}:{}),
+   ...(Object.hasOwn(photoVerification,name)?{timeoutSeconds:60,maxInstances:4}:{})},async r=>{
    if(!r.auth?.uid)throw new HttpsError('unauthenticated','Sign in first.');
    if((name==='seedMyTestTokens'||name==='tickDemoDates')&&!demo())throw new HttpsError('permission-denied','Emulator only.');
    const data=r.data??{};

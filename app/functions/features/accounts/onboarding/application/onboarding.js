@@ -3,6 +3,7 @@ const {need,id,str,optional}=require('../../../../shared/errors');
 const form=['fullName','displayName','gender','country','city'];
 const opts=['education','occupation','religion','datingPreference','aboutMe'];
 const {accounts,drafts,profiles}=require('../infrastructure/onboarding_repository');
+const {verificationPath,currentBadges,badgeView}=require('../../photo_verification/verification_records');
 const supportedCountry=v=>v==='MY'||v==='SG';
 const checkCountry=({country})=>need(!country||supportedCountry(country),'invalid-argument','Choose Malaysia or Singapore.');
 function year(now){return Number(new Intl.DateTimeFormat('en',{timeZone:'Asia/Kuala_Lumpur',year:'numeric'}).format(now));}
@@ -24,8 +25,15 @@ function normalize(x={}) {
 }
 const publicFields=({fullName,...p})=>p;
 const missing=x=>[...form.filter(k=>k==='country'?!supportedCountry(x.country):!x[k]),...(x.photos.length===3?[]:['threePhotos'])];
-function feature(store,media,clock) {
- const view=(a,d)=>({registered:!!a,birthYear:a?.birthYear??null,eligible:eligible(a,clock()),complete:!!a?.complete,status:a?.status??null,draft:d??{}});
+function feature(store,media,clock,verificationEnabled=()=>false) {
+ const view=(a,d,v)=>({registered:!!a,birthYear:a?.birthYear??null,eligible:eligible(a,clock()),complete:!!a?.complete,status:a?.status??null,draft:d??{},...badgeView(d?.photos,v?.verified),photoVerificationAvailable:eligible(a,clock())&&verificationEnabled()});
+ const reconcile=async(t,u,photos)=>{
+   const path=verificationPath(u),v=await t.get(path);
+   if(!v)return null;
+   const verified=currentBadges(photos,v.verified);
+   const attempt=v.attempt&&photos.includes(v.attempt.photoId)?v.attempt:null;
+   const next={...v,verified,attempt};t.set(path,next);return next;
+ };
  const verifyPhotos=async(u,f)=>{
    const checked=await Promise.all(f.photos.map(p=>media.check(u,p)));
    need(checked.every(Boolean),'failed-precondition','One or more photos could not be verified.');
@@ -37,14 +45,14 @@ function feature(store,media,clock) {
      const v={birthYear:validYear(birthYear,clock()),status:'active',complete:false,createdAt:clock()};
      t.set(accounts(u),v);return view(v,null);
    }),
-   getMyOnboarding:async(u,{photoIndex}={})=>{
+   getMyOnboarding:async(u,{photoIndex,expectedPhotoId}={})=>{
      const a=await store.get(accounts(u));
-     if(photoIndex===undefined)return view(a,await store.get(drafts(u)));
+     if(photoIndex===undefined)return view(a,await store.get(drafts(u)),eligible(a,clock())?await store.get(verificationPath(u)):null);
      requireEligible(a,clock());
      need(Number.isInteger(photoIndex)&&photoIndex>=0&&photoIndex<3,'invalid-argument','Choose a valid photo.');
      const draft=await store.get(drafts(u));
      const photoId=draft?.photos?.[photoIndex];
-     need(photoId,'not-found','Photo unavailable.');
+     need(photoId&&(expectedPhotoId===undefined||expectedPhotoId===photoId),'not-found','Photo unavailable.');
      return media.read(u,photoId);
    },
    updateBirthYear:(u,{birthYear})=>store.atomic(async t=>{
@@ -55,7 +63,7 @@ function feature(store,media,clock) {
    saveProfileDraft:(u,{profile})=>store.atomic(async t=>{
      const a=requireEligible(await t.get(accounts(u)),clock());
      need(!a.complete,'failed-precondition','Use profile editing instead.');
-     const f=normalize(profile);checkCountry(f);t.set(drafts(u),f);return view(a,f);
+     const f=normalize(profile);checkCountry(f);const v=await reconcile(t,u,f.photos);t.set(drafts(u),f);return view(a,f,v);
    }),
    completeProfile:async (u)=>{
      const first=normalize(await store.get(drafts(u))??{});
@@ -66,14 +74,17 @@ function feature(store,media,clock) {
        if(a.complete)return {complete:true,missing:[]};
        const current=normalize(await t.get(drafts(u))??{});
        need(JSON.stringify(current)===JSON.stringify(first),'aborted','Reload the changed profile before completing.');
-       t.set(profiles(u),publicFields(first));t.set(accounts(u),{...a,complete:true});return {complete:true,missing:[]};
+       const v=await reconcile(t,u,first.photos);
+       t.set(profiles(u),{...publicFields(first),...(v?{verifiedPhotos:v.verified}:{})});t.set(accounts(u),{...a,complete:true});return {complete:true,missing:[]};
      });
    },
    updateMyProfile:async(u,{profile})=>{
      const f=normalize(profile);checkCountry(f);need(!missing(f).length,'invalid-argument','Required fields and three photos must be kept.');
      await verifyPhotos(u,f);
      return store.atomic(async t=>{
-       requireComplete(await t.get(accounts(u)),clock());t.set(drafts(u),f);t.set(profiles(u),{...publicFields(f),...((await t.get(profiles(u)))?.hidden?{hidden:true}:{})});return view(await t.get(accounts(u)),f);
+       const a=requireComplete(await t.get(accounts(u)),clock()),p=await t.get(profiles(u));
+       const v=await reconcile(t,u,f.photos);t.set(drafts(u),f);
+       t.set(profiles(u),{...publicFields(f),...(p?.hidden?{hidden:true}:{}),...(v?{verifiedPhotos:v.verified}:{})});return view(a,f,v);
      });
    }
  };

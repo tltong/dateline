@@ -266,3 +266,94 @@ test('optional location notes follow venue privacy and remain editable by the ho
  assert.equal((await h.dates.getMyRelatedDate('guest2',{dateId:d})).locationNote,undefined);
  await assert.rejects(h.create('host',5,{locationNote:'x'.repeat(301)}),{code:'invalid-argument'});
 });
+
+const Verification=require('../features/accounts/photo_verification/photo_verification_module');
+const {verificationPath}=require('../features/accounts/photo_verification/verification_records');
+const ids=[1,2,3,4].map(i=>'aa00000'+i+'-a000-4000-b000-000000000000');
+async function verificationSetup(){
+ const h=await setup();
+ const form={displayName:'host',fullName:'Name',country:'MY',city:'KL',gender:'Man',photos:ids.slice(0,3)};
+ await h.a.updateMyProfile('host',{profile:form});const calls=[];
+ const reference=Buffer.from('do not store this selfie');
+ const aws={region:'ap-southeast-5',
+   async getCameraCredentials(){calls.push('credentials');return {sessionToken:'do not store these credentials'};},
+   async startLivenessSession(){calls.push('start');return 'aws-session';},
+   async getLivenessResult(s){assert.equal(s,'aws-session');calls.push('liveness');return {status:'passed',reference};},
+   async compareFaces(image,photo){assert.equal(image,reference);assert.deepEqual(photo,{type:'image/webp',data:'asset'});calls.push('compare');return true;}
+ };
+ const feature=(enabled=()=>true)=>Verification.feature({store:h.db,clock:h.clock,enabled,provider:()=>aws,
+   media:{async read(u,p){assert.equal(u,'host');assert.ok(ids.includes(p));return {type:'image/webp',data:'asset'};}}});
+ return {...h,form,feature,aws,calls};
+}
+test('verification is opt-in, authorizes the saved photo, and throttles rapid session creation',async()=>{
+ const h=await verificationSetup(),f=h.feature();
+ await assert.rejects(h.feature(()=>false).startPhotoVerification('host',{photoId:ids[0]}),{code:'failed-precondition'});
+ await assert.rejects(f.startPhotoVerification('guest',{photoId:ids[0]}),{code:'not-found'});
+ await assert.rejects(f.startPhotoVerification('host',{photoId:ids[3]}),{code:'not-found'});
+ assert.deepEqual(h.calls,[]);
+ await f.startPhotoVerification('host',{photoId:ids[0]});
+ await assert.rejects(f.startPhotoVerification('host',{photoId:ids[0]}),{code:'resource-exhausted'});
+ assert.deepEqual(h.calls,['credentials','start']);
+});
+test('liveness is checked before matching; pending and failure cannot award a badge',async()=>{
+ const h=await verificationSetup(),f=h.feature();
+ const {sessionId}=await f.startPhotoVerification('host',{photoId:ids[0]});
+ h.aws.getLivenessResult=async()=>({status:'pending'});
+ assert.deepEqual(await f.finishPhotoVerification('host',{sessionId}),{status:'pending'});
+ h.aws.getLivenessResult=async()=>({status:'failed'});
+ assert.deepEqual(await f.finishPhotoVerification('host',{sessionId}),{status:'not_verified'});
+ assert.equal(h.calls.includes('compare'),false);
+ assert.equal((await h.a.getMyOnboarding('host')).profileVerified,false);
+});
+test('verification is user-bound, applies to just the selected photo, and does not expose or retain sensitive artifacts',async()=>{
+ const h=await verificationSetup(),f=h.feature(),dateId=await h.create();
+ const {sessionId}=await f.startPhotoVerification('host',{photoId:ids[1]});
+ await assert.rejects(f.finishPhotoVerification('guest',{sessionId}),{code:'not-found'});
+ const races=await Promise.all([f.finishPhotoVerification('host',{sessionId}),f.finishPhotoVerification('host',{sessionId})]);
+ assert.ok(races.some(r=>r.status==='verified'));
+ assert.deepEqual(await f.finishPhotoVerification('host',{sessionId}),{status:'verified'});
+ assert.equal(h.calls.filter(x=>x==='compare').length,1);
+ assert.deepEqual((await h.a.getMyOnboarding('host')).photoVerified,[false,true,false]);
+ const state=await h.db.get(verificationPath('host'));
+ assert.doesNotMatch(JSON.stringify(state),/aws-session|credentials|selfie|asset/);
+ const [card]=(await h.browse()).dates;
+ assert.equal(card.host.profileVerified,true);assert.equal(card.host.mainPhotoVerified,false);
+ const preview=await h.discovery.getDiscoverableDate('guest',{dateId});
+ assert.deepEqual(preview.profile.photoVerified,[false,true,false]);
+ assert.equal(preview.profile.verifiedPhotos,undefined);
+ assert.deepEqual(preview.profile.photos,[0,1,2]);
+});
+test('reordering keeps the matching photo badge; replacement or account deletion removes it',async()=>{
+ const h=await verificationSetup(),f=h.feature();
+ const {sessionId}=await f.startPhotoVerification('host',{photoId:ids[1]});
+ await f.finishPhotoVerification('host',{sessionId});
+ assert.deepEqual((await h.a.updateMyProfile('host',{profile:{...h.form,photos:[ids[1],ids[0],ids[2]]}})).photoVerified,[true,false,false]);
+ assert.equal((await h.a.updateMyProfile('host',{profile:{...h.form,photos:[ids[3],ids[0],ids[2]]}})).profileVerified,false);
+ assert.deepEqual((await h.db.get(verificationPath('host'))).verified,{});
+ const replacement=await (h.at(T+13000),f.startPhotoVerification('host',{photoId:ids[3]}));
+ await h.safety.deleteMyAccount('host',{confirmed:true},{authAt:h.clock()});
+ assert.equal(await h.db.get(verificationPath('host')),null);
+ await assert.rejects(f.finishPhotoVerification('host',{sessionId:replacement.sessionId}),{code:'not-found'});
+});
+test('replacing a photo during verification or finishing after expiry cannot create a badge',async()=>{
+ const h=await verificationSetup(),f=h.feature();
+ const {sessionId}=await f.startPhotoVerification('host',{photoId:ids[0]});
+ const compare=h.aws.compareFaces;
+ h.aws.compareFaces=async(...args)=>{
+   await h.a.updateMyProfile('host',{profile:{...h.form,photos:[ids[3],ids[1],ids[2]]}});
+   return compare(...args);
+ };
+ await assert.rejects(f.finishPhotoVerification('host',{sessionId}),{code:'aborted'});
+ assert.equal((await h.a.getMyOnboarding('host')).profileVerified,false);
+ h.at(T+13000);
+ const later=await f.startPhotoVerification('host',{photoId:ids[3]});
+ h.at(T+200000);
+ await assert.rejects(f.finishPhotoVerification('host',{sessionId:later.sessionId}),{code:'failed-precondition'});
+});
+test('WebP photos are converted in memory to the JPEG format accepted by Rekognition',async()=>{
+ const sharp=require('sharp'), {comparisonImage}=require('../utils/rekognition/photo_verifier');
+ const webp=await sharp({create:{width:2,height:2,channels:3,background:'#abcdef'}}).webp().toBuffer();
+ const converted=await comparisonImage({type:'image/webp',data:webp.toString('base64')});
+ assert.equal((await sharp(converted).metadata()).format,'jpeg');
+ await assert.rejects(comparisonImage({type:'image/webp',data:'not an image'}));
+});

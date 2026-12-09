@@ -1,6 +1,7 @@
 'use strict';
 const {id,need,optional,str}=require('../../../../shared/errors');
 const {accounts,drafts,eligible,profiles,requireComplete,requireEligible}=require('../../../accounts/onboarding/onboarding_module');
+const {publicProfile}=require('../../../accounts/photo_verification/verification_records');
 const {blocked}=require('../../../safety/safety_module');
 const P={...require('../domain/date_policy'),...require('../infrastructure/date_records')};
 const hostDate=(u,d)=>P.hostDates(u)+'/'+d;
@@ -83,7 +84,7 @@ function feature(store,places,media,life,clock,discovery=require('../../date_dis
      await authorized(store,u,id(dateId),true);
      const g=id(guestId);requireComplete(await store.get(accounts(u)),clock());
      need(await store.get(P.pair(dateId,g))&&!await blocked(store,u,g),'not-found','Profile unavailable.');
-     const p=await store.get(profiles(g));need(p&&!p.hidden,'not-found','Profile unavailable.');return {...p,photos:p.photos.map((_,i)=>i)};
+     const p=await store.get(profiles(g));need(p&&!p.hidden,'not-found','Profile unavailable.');return publicProfile(p);
    },
    async updateMyDate(u,{dateId,date}){
      const d=id(dateId);requireComplete(await store.get(accounts(u)),clock());

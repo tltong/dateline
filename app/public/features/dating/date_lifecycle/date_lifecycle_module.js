@@ -1,4 +1,4 @@
-import {profileGallery,profileRows} from '../../accounts/profile_management/components/photos.js';
+import {profileGallery,profileRows,profileBadge} from '../../accounts/profile_management/components/photos.js';
 export async function renderInteractions({view,ctx,state,user,filter,call,current,useEmulators,ui}){
  const {E,form,fields,inpt,select,btn,tag,fmt,rowDates,actionForm,T,PAY,OPEN,PRE}=ui;
  let html='';
@@ -42,8 +42,8 @@ export async function renderGuestProfile({view,ctx,state,user,filter,call,curren
 
    const p=await call('getApplicantProfile',{dateId:ctx.date.dateId,guestId:ctx.guestId});
    html='<h1>Profile</h1><div class="original-layout"><section class="panel">'+
-    profileGallery(p.photos.map((_,i)=>i),()=> 'data-guest="'+E(ctx.guestId)+'" data-date-photo="'+E(ctx.date.dateId)+'"','Applicant')+
-    '<h2 class="profile-name">'+E(p.displayName)+'</h2>'+profileRows(p,E)+
+    profileGallery(p.photos.map((_,i)=>i),()=> 'data-guest="'+E(ctx.guestId)+'" data-date-photo="'+E(ctx.date.dateId)+'"','Applicant',p.photoVerified)+
+    '<h2 class="profile-name">'+E(p.displayName)+'</h2>'+profileBadge(p.profileVerified)+profileRows(p,E)+
     '<div class="actions">'+btn('block','Review block','data-guest="'+E(ctx.guestId)+'"')+btn('reportProfile','Report profile')+'</div></section></div>';
  return html;
 }

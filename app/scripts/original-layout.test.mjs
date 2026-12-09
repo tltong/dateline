@@ -57,3 +57,15 @@ test('the optional location note is blank on create and escaped on edit and deta
  delete date.locationNote;
  assert.doesNotMatch(await renderDateDetails(view),/Location note:/);
 });
+test('both own profile views offer verification only for saved unverified photos',()=>{
+ const state={eligible:true,registered:true,complete:true,photoVerificationAvailable:true,profileVerified:true,
+   photoVerified:[false,true,false],draft:{photos:['main','verified','other'],displayName:'Public name'}};
+ const viewed=renderProfile({state,user:{uid:'user'},ui});
+ ordered(viewed,'profile-carousel','Verify a photo','Public name','Profile verified');
+ assert.equal([...viewed.matchAll(/data-photo-verified/g)].length,1);
+ const edited=renderProfile({state,user:{uid:'user'},ctx:{editProfile:true},ui});
+ assert.match(edited,/data-verify-photo="0"/);
+ assert.doesNotMatch(edited,/data-verify-photo="1"/);
+ assert.match(edited,/data-verify-photo="2"/);
+ assert.doesNotMatch(renderProfile({state:{...state,photoVerificationAvailable:false},user:{uid:'user'},ui}),/data-verify-photo/);
+});

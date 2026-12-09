@@ -1,4 +1,5 @@
-import {attachProfilePhotos,collectProfilePhotos} from './features/accounts/profile_management/components/photos.js';
+import {attachPhotoVerification} from './features/accounts/photo_verification/verification_ui.js';
+import {attachProfilePhotos,collectProfilePhotos,profileBadge} from './features/accounts/profile_management/components/photos.js';
 import {renderProfile,renderDeletion,handleProfileLocation} from './features/accounts/profile_management/profile_management_module.js';
 import {renderNewDate,renderEditDate,renderMyDates,selectedVenue} from './features/dating/date_objects/date_objects_module.js';
 import {renderDiscovery,renderDatePreview} from './features/dating/date_discovery/date_discovery_module.js';
@@ -27,7 +28,7 @@ const fmt=(ms,z)=>new Date(ms).toLocaleString(undefined,{timeZone:z||'Asia/Kuala
 const thumb=(d,i=0)=>'<img class="thumb" alt="" data-date-photo="'+E(d)+'" data-index="'+i+'">';
 const tag=t=>t?'<span class="tag">'+E(t)+'</span>':'';
 const card=(d,action)=>{
- return '<article class="card">'+(d.host?.photo?thumb(d.dateId):'')+'<h3>'+E(d.customDateType||d.dateType)+'</h3><p>'+E(fmt(d.startsAt,d.timeZone))+' · '+E(d.area)+', '+E(d.city)+'</p><p>'+E(d.host?.displayName||'')+' '+tag(d.whoPays)+tag(d.prestige)+tag(d.openTo)+tag(d.status||d.state)+'</p>'+(d.comment?'<p>'+E(d.comment)+'</p>':'')+btn(action,'Open date','data-id="'+E(d.dateId)+'"')+'</article>';
+ return '<article class="card">'+(d.host?.photo?thumb(d.dateId)+(d.host.mainPhotoVerified?tag('Photo verified'):''):'')+'<h3>'+E(d.customDateType||d.dateType)+'</h3><p>'+E(fmt(d.startsAt,d.timeZone))+' · '+E(d.area)+', '+E(d.city)+'</p><p>'+E(d.host?.displayName||'')+' '+profileBadge(d.host?.profileVerified)+tag(d.whoPays)+tag(d.prestige)+tag(d.openTo)+tag(d.status||d.state)+'</p>'+(d.comment?'<p>'+E(d.comment)+'</p>':'')+btn(action,'Open date','data-id="'+E(d.dateId)+'"')+'</article>';
 };
 function setNav(){
  if(!user){nav.replaceChildren();return;}
@@ -127,7 +128,22 @@ async function render(){
   const html=await renderer({view,ctx,state,user,filter,call,current,useEmulators,
     ui:{E,form,fields,inpt,select,btn,tag,fmt,rowDates,actionForm,T,PAY,OPEN,PRE}});
   if(!current())return;
-  show(html);loadThumbs();attachVenue();releaseProfilePhotos=attachProfilePhotos(root,call);
+  show(html);loadThumbs();attachVenue();const releasePhotos=attachProfilePhotos(root,call);
+  const releaseVerification=view==='profile'?attachPhotoVerification(root,{state,call,onVerified:async()=>{
+    try{
+      if(ctx.editProfile||!state.complete){
+        await refresh();
+        // Refresh badge controls without losing unsaved form fields or file inputs.
+        for(const tile of root.querySelectorAll('[data-photo-slot]')){
+          if(!state.photoVerified?.[Number(tile.dataset.photoSlot)])continue;
+          const button=tile.querySelector('[data-verify-photo]');
+          if(!button||button.hidden)continue;
+          const badge=document.createElement('span');badge.className='tag';badge.dataset.photoVerified='';badge.textContent='Photo verified';button.replaceWith(badge);
+        }
+      }else{await refresh();await render();}
+    }catch{status.textContent='Verification saved. Reload to see your badge.';}
+  }}):()=>{};
+  releaseProfilePhotos=()=>{releaseVerification();releasePhotos();};
  }catch(e){if(seq===version){root.innerHTML='<p class="empty">'+E(e.message)+'</p>';}}
 }
 function actionForm(title,action,guest=''){

@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Creates Hosting-only assets in an ephemeral checkout for the live deploy.
+# Build the Dateline camera bundle in this ephemeral checkout.
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 test -f app/public/index.html
 test -f public/index.html
 test ! -e app/public/diagnostics.html
 test ! -e app/public/dateline-release.json
+npm ci --prefix app/liveness-build --no-audit --no-fund
+npm run build --prefix app/liveness-build
 while IFS= read -r -d '' path; do
   relative=${path#public/}
   [[ "$relative" == index.html ]] && continue

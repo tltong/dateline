@@ -1,4 +1,5 @@
 'use strict';
+const {verificationPath}=require('../../accounts/photo_verification/verification_records');
 const {id,str,optional,need}=require('../../../shared/errors');
 const A=require('../../accounts/onboarding/onboarding_module');
 const P=require('../../dating/date_objects/date_objects_module');
@@ -109,7 +110,7 @@ function feature(store,life,authService,clock) {
      await store.atomic(async t=>{
        const a=await t.get(A.accounts(u));need(a,'not-found','Account not found.');
        if(a.status!=='deleted')t.set(A.accounts(u),{...a,status:'deleting',updatedAt:clock()});
-       t.del(A.profiles(u));t.del(A.drafts(u));
+       t.del(A.profiles(u));t.del(A.drafts(u));t.del(verificationPath(u));
      });
      await invalidate(u,'account_deletion');
      await store.atomic(async t=>{
