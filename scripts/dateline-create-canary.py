@@ -48,7 +48,7 @@ def body(source):
 
 def mode(path):
     obj = json.loads(path.read_text())
-    if obj not in ({'mode': 'verify'}, {'mode': 'create'}):
+    if obj not in ({'mode': 'verify'}, {'mode': 'create'}, {'mode': 'diagnose'}):
         raise ci.ReleaseError('Only the fixed canary mode is permitted.')
     return obj['mode']
 
@@ -87,6 +87,13 @@ def run(args):
     token = subprocess.check_output(['gcloud', 'auth', 'print-access-token'], text=True).strip()
     if not token:
         raise ci.ReleaseError('No Google Cloud authentication.')
+    if action == 'diagnose':
+        result = ci.api(token, 'GET', 'projects/dateline-bb0ff/locations/asia-southeast1/operations/operation-1796831828944-6623582e2a6b7-155d5e66-5e0813a5')
+        error = result.get('error', {})
+        message = re.sub(r'https?://[^\s]+', '[link removed]', str(error.get('message', '')))
+        message = re.sub(r'[\x00-\x1f\x7f]', ' ', message)
+        print(f'Canary operation status: done={result.get("done")}, code={error.get("code")}; {message[:900]}')
+        return
     try:
         existing = ci.api(token, 'GET', PATH)
     except ci.ReleaseError as exc:
