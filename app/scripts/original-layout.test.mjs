@@ -34,7 +34,11 @@ test('My Profile and Edit Profile put photos first and keep private fields out o
 test('profile photo edit previews replace or remove the intended slot and preserve required count',async()=>{
  const newFile={size:50},upload=async f=>{assert.equal(f,newFile);return 'next';};
  assert.deepEqual(await collectProfilePhotos(['a','b','c'],{photo1:newFile},upload,true),['a','next','c']);
- await assert.rejects(collectProfilePhotos(['a','b','c'],{removePhoto1:'1'},upload,true),/Keep three/);
+ assert.deepEqual(await collectProfilePhotos(['a','b','c'],{removePhoto1:'1'},upload,true),['a','c']);
+ assert.deepEqual(await collectProfilePhotos(['a'],{photo0:newFile},upload,true),['next']);
+ assert.deepEqual(await collectProfilePhotos(['a'],{removePhoto0:'1',photo2:newFile},upload,true),['next']);
+ await assert.rejects(collectProfilePhotos(['a'],{removePhoto0:'1'},upload,true),/Keep at least one/);
+ await assert.rejects(collectProfilePhotos(['a'],{photo0:newFile},async()=>{throw Error('Storage unavailable.');},true),/Photo 1: Storage unavailable/);
  assert.deepEqual(await collectProfilePhotos(['a','b','c'],{removePhoto1:'1'},upload,false),['a','c']);
 });
 test('the applicant profile route is wired to its renderer',async()=>{

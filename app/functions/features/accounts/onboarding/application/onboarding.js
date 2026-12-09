@@ -20,11 +20,11 @@ function normalize(x={}) {
   y.height=x.height==null||x.height===''?null:Number(x.height);
   need(y.height===null||Number.isFinite(y.height)&&y.height>0&&y.height<=300,'invalid-argument','Invalid height.');
   y.photos=x.photos??[];
-  need(Array.isArray(y.photos)&&y.photos.length<=3&&y.photos.every(v=>typeof v==='string'&&/^[a-f0-9-]{36}$/.test(v))&&new Set(y.photos).size===y.photos.length,'invalid-argument','Choose three distinct photos.');
+  need(Array.isArray(y.photos)&&y.photos.length<=3&&y.photos.every(v=>typeof v==='string'&&/^[a-f0-9-]{36}$/.test(v))&&new Set(y.photos).size===y.photos.length,'invalid-argument','Choose up to three distinct photos.');
   return y;
 }
 const publicFields=({fullName,...p})=>p;
-const missing=x=>[...form.filter(k=>k==='country'?!supportedCountry(x.country):!x[k]),...(x.photos.length===3?[]:['threePhotos'])];
+const missing=x=>[...form.filter(k=>k==='country'?!supportedCountry(x.country):!x[k]),...(x.photos.length>=1?[]:['photo'])];
 function feature(store,media,clock,verificationEnabled=()=>false) {
  const view=(u,a,d,v)=>({registered:!!a,birthYear:a?.birthYear??null,eligible:eligible(a,clock()),complete:!!a?.complete,status:a?.status??null,draft:d??{},...badgeView(d?.photos,v?.verified),photoVerificationAvailable:eligible(a,clock())&&verificationEnabled(u)});
  const reconcile=async(t,u,photos)=>{
@@ -79,7 +79,7 @@ function feature(store,media,clock,verificationEnabled=()=>false) {
      });
    },
    updateMyProfile:async(u,{profile})=>{
-     const f=normalize(profile);checkCountry(f);need(!missing(f).length,'invalid-argument','Required fields and three photos must be kept.');
+     const f=normalize(profile);checkCountry(f);need(!missing(f).length,'invalid-argument','Keep the required fields and at least one profile photo.');
      await verifyPhotos(u,f);
      return store.atomic(async t=>{
        const a=requireComplete(await t.get(accounts(u)),clock()),p=await t.get(profiles(u));

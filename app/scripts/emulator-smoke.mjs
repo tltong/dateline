@@ -28,18 +28,18 @@ async function call(u,method,data={}){
  return r.result;
 }
 const px=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+fN1sAAAAASUVORK5CYII=','base64');
+async function uploadProfilePhoto(u){
+ const id=crypto.randomUUID(),path='uploads/'+u.localId+'/'+id;
+ const r=await fetch('http://127.0.0.1:9199/v0/b/demo-instadate2.appspot.com/o?name='+encodeURIComponent(path),{method:'POST',
+    headers:{authorization:'Firebase '+u.idToken,'content-type':'image/png','x-goog-upload-protocol':'raw'},body:px,signal:AbortSignal.timeout(15000)});
+ assert.ok(r.ok,await r.text());return id;
+}
 async function user(name,gender){
  const u=await post(auth,{email:name+'-'+crypto.randomUUID()+'@example.test',password:'Local-test-only-42',returnSecureToken:true});
  assert.ok(u.idToken,JSON.stringify(u));
  assert.equal((await call(u,'initializeAccount',{birthYear:1990})).eligible,true);
- const photos=[];
- for(let i=0;i<3;i++){
-   const p=crypto.randomUUID(),path='uploads/'+u.localId+'/'+p;
-   const r=await fetch('http://127.0.0.1:9199/v0/b/demo-instadate2.appspot.com/o?name='+encodeURIComponent(path),{method:'POST',
-      headers:{authorization:'Firebase '+u.idToken,'content-type':'image/png','x-goog-upload-protocol':'raw'},body:px,signal:AbortSignal.timeout(15000)});
-   assert.ok(r.ok,await r.text());photos.push(p);
- }
- await call(u,'saveProfileDraft',{profile:{displayName:name,fullName:name+' Private',gender,country:'MY',city:'Kuala Lumpur',photos}});
+ const id=await uploadProfilePhoto(u);
+ await call(u,'saveProfileDraft',{profile:{displayName:name,fullName:name+' Private',gender,country:'MY',city:'Kuala Lumpur',photos:[id]}});
  assert.equal((await call(u,'completeProfile')).complete,true);
  assert.equal((await call(u,'seedMyTestTokens',{requestId:crypto.randomUUID()})).balance,20);
  return u;
@@ -47,6 +47,13 @@ async function user(name,gender){
 if(direct)await assert.rejects(call(null,'getMyOnboarding'),{code:'unauthenticated'});
 else {const result=await post(base+'getMyOnboarding',{data:{}});assert.equal(result.error.status,'UNAUTHENTICATED');}
 const {host,guest}=await Promise.all([user('Host','Man'),user('Guest','Woman')]).then(([host,guest])=>({host,guest}));
+const before=(await call(host,'getMyOnboarding')).draft;
+const newPhoto=await uploadProfilePhoto(host);
+await assert.rejects(call(host,'updateMyProfile',{profile:{...before,photos:[]}}),/at least one/);
+assert.deepEqual((await call(host,'getMyOnboarding')).draft.photos,before.photos);
+assert.deepEqual((await call(host,'updateMyProfile',{profile:{...before,photos:[newPhoto]}})).draft.photos,[newPhoto]);
+assert.equal((await call(host,'getMyOnboarding',{photoIndex:0,expectedPhotoId:newPhoto})).type,'image/png');
+console.log('Profile smoke: one photo completed onboarding, removing the last was rejected, replacement saved and read back.');
 const start=Math.floor((Date.now()+4*3600000)/60000)*60000;
 const d=(await call(host,'createDate',{requestId:crypto.randomUUID(),date:{startsAt:start,localTime:new Date(start+8*3600000).toISOString().slice(0,16),timeZone:'Asia/Kuala_Lumpur',
  placeId:'demo-kuala-lumpur-cafe',country:'MY',city:'Kuala Lumpur',area:'City Centre',dateType:'Meal',whoPays:'Split',openTo:'Both',prestige:'$'}})).dateId;
