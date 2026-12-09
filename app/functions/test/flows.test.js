@@ -28,7 +28,7 @@ const T=Date.parse('2026-12-06T12:00:00Z'), H=3600000, PHOTOS=[1,2,3].map(n=>Str
 async function setup({withoutTokens=[]}={}){
  const db=memory();let now=T,n=0;
  const clock=()=>now, media={check:async()=>true,read:async()=>({type:'image/jpeg',data:'fake'})},a=Accounts.feature(db,media,clock);
- const events=Life.feature(db,clock),dates=Dates.feature(db,{resolveVenueForDate:async(u,{placeId})=>({placeId,country:'MY',timeZone:'Asia/Kuala_Lumpur'}),
+ const events=Life.feature(db,clock),dates=Dates.feature(db,{resolveVenueForDate:async(u,{placeId,area})=>({placeId,area,city:'KL',country:'MY',timeZone:'Asia/Kuala_Lumpur',venueTerms:['Test (private)','123 Venue St']}),
     venueForGuest:async()=>({venue:'Test (private)',address:'123 Venue St'})},media,events,clock);
  const discovery=require('../features/dating/date_discovery/date_discovery_module').feature(db,clock);
  const chat=Chat.feature(db,media,clock);
@@ -75,6 +75,8 @@ test('discovery redacts venue and private profile fields, keeps own applied badg
  await h.run('acceptApplicant','host',d,{guestId:'guest'});
  assert.deepEqual((await h.browse('guest2')).dates,[]);
  await assert.rejects(h.dates.getMyRelatedDate('guest2',{dateId:d}),{code:'not-found'});
+ assert.equal((await h.dates.getMyRelatedDate('guest',{dateId:d})).venue,undefined);
+ await h.run('confirmDate','guest',d);
  assert.equal((await h.dates.getMyRelatedDate('guest',{dateId:d})).venue.address,'123 Venue St');
 });
 test('accept and confirm charge once and cancellation credits only counterparty',async()=>{
@@ -262,6 +264,8 @@ test('optional location notes follow venue privacy and remain editable by the ho
  await h.run('applyForDate','guest2',d);
  assert.equal((await h.dates.getMyRelatedDate('guest',{dateId:d})).locationNote,undefined);
  await h.run('acceptApplicant','host',d,{guestId:'guest'});
+ assert.equal((await h.dates.getMyRelatedDate('guest',{dateId:d})).locationNote,undefined);
+ await h.run('confirmDate','guest',d);
  assert.equal((await h.dates.getMyRelatedDate('guest',{dateId:d})).locationNote,'Use the side entrance.');
  assert.equal((await h.dates.getMyRelatedDate('guest2',{dateId:d})).locationNote,undefined);
  await assert.rejects(h.create('host',5,{locationNote:'x'.repeat(301)}),{code:'invalid-argument'});
@@ -387,4 +391,46 @@ test('one uploaded photo completes a profile, and the only saved photo can be re
  assert.deepEqual((await a.updateMyProfile('solo',{profile:{...profile,photos:[PHOTOS[1]]}})).draft.photos,[PHOTOS[1]]);
  assert.deepEqual((await db.get(Accounts.profiles('solo'))).photos,[PHOTOS[1]]);
  await assert.rejects(a.updateMyProfile('solo',{profile:{...profile,photos:[...PHOTOS,'4'.repeat(36)]}}),/up to three/);
+});
+
+test('venue privacy applies to related lists, confirmed history and cancellation',async()=>{
+ const h=await setup(),d=await h.create('host',4,{locationNote:'Blue entrance.',comment:'Coffee and a chat.'});
+ const privateFields=['placeId','venue','locationNote','areaPlaceId'];
+ const assertRedacted=row=>{for(const k of privateFields)assert.ok(!(k in row),k+' was exposed');};
+ const publicRow=(await h.browse()).dates[0];
+ assert.equal(publicRow.area,'Centre');assert.equal(publicRow.comment,'Coffee and a chat.');assertRedacted(publicRow);
+ await h.run('applyForDate','guest',d);
+ await h.run('applyForDate','guest2',d);
+ await assert.rejects(h.run('acceptApplicant','host',d,{guestId:'guest',message:'Blue entrance.'}),{code:'invalid-argument'});
+ await h.run('acceptApplicant','host',d,{guestId:'guest',message:'See you soon.'});
+ assertRedacted((await h.dates.listMyInteractions('guest',{})).dates[0]);
+ const t=await h.chat.listDateMessages('guest',{dateId:d,guestId:'guest'});
+ assert.equal(t.messages[0].text,'See you soon.');
+ assert.ok(!JSON.stringify(t).includes('Blue entrance.'));
+ await h.run('confirmDate','guest',d);
+ assert.equal((await h.dates.listMyInteractions('guest',{})).dates[0].locationNote,'Blue entrance.');
+ assertRedacted(await h.dates.getMyRelatedDate('guest2',{dateId:d}));
+ await h.run('cancelDate','host',d);
+ assertRedacted(await h.dates.getMyRelatedDate('guest',{dateId:d}));
+ assert.equal((await h.dates.getMyDate('host',{dateId:d})).locationNote,'Blue entrance.');
+});
+
+test('legacy unreviewed area is not exposed even when it contains the venue',async()=>{
+ const h=await setup(),d=await h.create();
+ await h.run('applyForDate','guest',d);
+ await h.db.atomic(async t=>{const path=P.datePath(d),v=await t.get(path);
+  t.set(path,{...v,areaReviewed:false,area:'Private Mall',comment:'Private Mall',customDateType:'Private Mall'});
+ });
+ assert.deepEqual((await h.browse()).dates,[]);
+ await assert.rejects(h.discovery.getDiscoverableDate('guest',{dateId:d}),{code:'not-found'});
+ const related=await h.dates.getMyRelatedDate('guest',{dateId:d});
+ assert.equal(related.area,'');assert.equal(related.city,'');assert.equal(related.comment,'');assert.equal(related.customDateType,'');
+ assert.equal((await h.dates.getMyDate('host',{dateId:d})).placeId,'test');
+});
+
+test('public free-text fields reject explicit venue identifiers, addresses and pin links',async()=>{
+ const h=await setup();
+ for(const fields of [{comment:'Meet at Test (private).'}, {comment:'https://maps.app.goo.gl/demo'},
+   {comment:'Meet near 31 Jalan Test'}, {comment:'1.2868, 103.8520'}, {dateType:'Other',customDateType:'Test private'}])
+  await assert.rejects(h.create('host',4,fields),{code:'invalid-argument'});
 });

@@ -56,7 +56,7 @@ assert.equal((await call(host,'getMyOnboarding',{photoIndex:0,expectedPhotoId:ne
 console.log('Profile smoke: one photo completed onboarding, removing the last was rejected, replacement saved and read back.');
 const start=Math.floor((Date.now()+4*3600000)/60000)*60000;
 const d=(await call(host,'createDate',{requestId:crypto.randomUUID(),date:{startsAt:start,localTime:new Date(start+8*3600000).toISOString().slice(0,16),timeZone:'Asia/Kuala_Lumpur',
- placeId:'demo-kuala-lumpur-cafe',country:'MY',city:'Kuala Lumpur',area:'City Centre',dateType:'Meal',whoPays:'Split',openTo:'Both',prestige:'$'}})).dateId;
+ placeId:'demo-kuala-lumpur-cafe',country:'MY',city:'Kuala Lumpur',area:'Bukit Bintang',locationNote:'Use the side entrance.',dateType:'Meal',whoPays:'Split',openTo:'Both',prestige:'$'}})).dateId;
 const visible=(await call(guest,'listDiscoverableDates',{city:'Kuala Lumpur',country:'MY'})).dates.find(x=>x.dateId===d);
 assert.ok(visible);assert.equal(visible.placeId,undefined);
 const directListing=await call(guest,'getDiscoverableDate',{dateId:d});
@@ -64,11 +64,14 @@ assert.equal(directListing.placeId,undefined);assert.equal(directListing.profile
 await call(guest,'applyForDate',{dateId:d,requestId:crypto.randomUUID(),message:'Hello'});
 const acceptance={dateId:d,guestId:guest.localId,requestId:crypto.randomUUID()};
 await call(host,'acceptApplicant',acceptance);await call(host,'acceptApplicant',acceptance);
-assert.ok((await call(guest,'getMyRelatedDate',{dateId:d})).venue);
+assert.equal((await call(guest,'getMyRelatedDate',{dateId:d})).venue,undefined);
 await call(guest,'confirmDate',{dateId:d,requestId:crypto.randomUUID()});
+assert.equal((await call(guest,'getMyRelatedDate',{dateId:d})).locationNote,'Use the side entrance.');
+assert.ok((await call(guest,'getMyRelatedDate',{dateId:d})).venue);
 assert.equal((await call(host,'getMyTokenWallet')).balance,19);
 assert.equal((await call(guest,'getMyTokenWallet')).balance,19);
 await call(guest,'cancelDate',{dateId:d,requestId:crypto.randomUUID()});
 assert.equal((await call(host,'getMyTokenWallet')).balance,20);
+assert.equal((await call(guest,'getMyRelatedDate',{dateId:d})).venue,undefined);
 assert.equal((await call(host,'getMyDate',{dateId:d})).state,'cancelled');
 console.log('Emulator smoke: Auth, Storage, dates, hidden venue, tokens, cancellation passed.');

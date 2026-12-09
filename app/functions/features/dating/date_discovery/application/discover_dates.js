@@ -3,6 +3,7 @@ const {id,need,str}=require('../../../../shared/errors');
 const {accounts,drafts,eligible,profiles,requireEligible}=require('../../../accounts/onboarding/onboarding_module');
 const {badgeView,publicProfile}=require('../../../accounts/photo_verification/verification_records');
 const {blocked}=require('../../../safety/safety_module');
+const {publicArea}=require('../../date_objects/domain/location_privacy');
 const P=require('../../date_objects/date_objects_module');
 function hostCard(p){const b=badgeView(p.photos,p.verifiedPhotos);return {displayName:p.displayName,photo:!!p.photos?.[0],profileVerified:b.profileVerified,mainPhotoVerified:!!b.photoVerified[0]};}
 function feature(store,clock){
@@ -12,7 +13,7 @@ function feature(store,clock){
    return hostCard(p);
  }
  async function viewable(u,x,now,a,gender,windows){
-   if(!x||x.hidden||!P.isOpen(x)||now>=P.cutoff(x)||x.hostUid===u)return false;
+   if(!x||!publicArea(x)||x.hidden||!P.isOpen(x)||now>=P.cutoff(x)||x.hostUid===u)return false;
    if(gender&&!P.canJoin(gender,x.openTo))return false;
    if(windows.some(s=>P.slotConflict(x.startsAt,s)))return false;
    if(!eligible(await store.get(accounts(x.hostUid)),now)||await blocked(store,u,x.hostUid)||(await store.get(profiles(x.hostUid)))?.hidden)return false;

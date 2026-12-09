@@ -1,5 +1,6 @@
 'use strict';
 const {need,optional,str}=require('../../../../shared/errors');
+const {publicArea}=require('./location_privacy');
 const cutoff=d=>d.startsAt-3600000;
 const TYPES=['Drinks','Meal','Active','Movie / Show','Cultural','Getaway','Extra special','Other'];
 const PAYS=['Host pays','Guest pays','Split'];
@@ -13,7 +14,7 @@ function slotConflict(a,b){return Math.abs(a-b)<7200000;}
 function zoneTimeParts(ms,zone){try{return new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(ms).reduce((a,p)=>(a[p.type]=p.value,a),{});}catch{return null;}}
 function normalize(x,now){
  const out={startsAt:x.startsAt, timeZone:str(x.timeZone,80), localTime:str(x.localTime,16),
-   placeId:str(x.placeId,300),city:str(x.city,100),area:str(x.area,100),
+   placeId:str(x.placeId,300),city:optional(x.city,100),area:str(x.area,100),
    country:str(x.country,2).toUpperCase(),dateType:x.dateType,whoPays:x.whoPays,openTo:x.openTo,prestige:x.prestige,
    comment:optional(x.comment,1000),customDateType:optional(x.customDateType,60)};
  // Older clients can omit this field when editing without clearing a saved note.
@@ -24,7 +25,7 @@ function normalize(x,now){
  need(TYPES.includes(out.dateType)&&PAYS.includes(out.whoPays)&&OPEN.includes(out.openTo)&&PRESTIGE.includes(out.prestige),'invalid-argument','Select all required date options.');
  need(out.dateType!=='Other'||out.customDateType,'invalid-argument','Enter your custom date type.');
  if(out.dateType!=='Other')out.customDateType='';
- return {...out,cityKey:cityKey(out.country,out.city)};
+ return out;
 }
-function visible(d,dateId,host,status=null){return {dateId,startsAt:d.startsAt,timeZone:d.timeZone,country:d.country,city:d.city,area:d.area,dateType:d.dateType,customDateType:d.customDateType,whoPays:d.whoPays,openTo:d.openTo,prestige:d.prestige,comment:d.comment,host,status};}
+function visible(d,dateId,host,status=null){return {dateId,startsAt:d.startsAt,timeZone:d.timeZone,country:d.country,city:d.city,area:publicArea(d),dateType:d.dateType,customDateType:publicArea(d)?d.customDateType:'',whoPays:d.whoPays,openTo:d.openTo,prestige:d.prestige,comment:publicArea(d)?d.comment:'',host,status};}
 module.exports={cutoff,TYPES,PAYS,OPEN,PRESTIGE,terminal,isOpen,cityKey,canJoin,slotConflict,normalize,visible};
