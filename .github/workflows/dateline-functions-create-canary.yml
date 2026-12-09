@@ -27,7 +27,7 @@ jobs:
       - name: Require explicit creation request
         id: intent
         run: |
-          if jq -e '. == {"mode":"create"} or . == {"mode":"diagnose"}' .github/deploy/dateline-create-canary.json; then
+          if jq -e '. == {"mode":"create"}' .github/deploy/dateline-create-canary.json; then
             echo 'enabled=true' >> "$GITHUB_OUTPUT"
           else
             jq -e '. == {"mode":"verify"}' .github/deploy/dateline-create-canary.json >/dev/null
