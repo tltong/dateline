@@ -16,7 +16,7 @@ function feature({store,media,clock,provider,enabled}){
  }
  return {
    async startPhotoVerification(u,{photoId}){
-     need(enabled(),'failed-precondition','Photo verification is not available.');
+     need(enabled(u),'failed-precondition','Photo verification is not available.');
      need(typeof photoId==='string'&&uuid.test(photoId),'invalid-argument','Choose a saved profile photo.');
      const path=verificationPath(u),key=randomUUID(),at=clock(),day=Math.floor(at/86400000);
      const costPath='photoVerificationLimits/'+day;
@@ -49,7 +49,7 @@ function feature({store,media,clock,provider,enabled}){
      return {sessionId:key,awsSessionId,credentials,region};
    },
    async finishPhotoVerification(u,{sessionId}){
-     need(enabled(),'failed-precondition','Photo verification is not available.');
+     need(enabled(u),'failed-precondition','Photo verification is not available.');
      need(typeof sessionId==='string'&&uuid.test(sessionId),'invalid-argument','Invalid verification session.');
      const path=verificationPath(u),lease=randomUUID();
      const claim=await store.atomic(async t=>{

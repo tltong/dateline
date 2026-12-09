@@ -357,3 +357,16 @@ test('WebP photos are converted in memory to the JPEG format accepted by Rekogni
  assert.equal((await sharp(converted).metadata()).format,'jpeg');
  await assert.rejects(comparisonImage({type:'image/webp',data:'not an image'}));
 });
+test('photo verification rollout is off by default and pilot access is scoped to exact UIDs',async()=>{
+ const {photoVerificationAccess}=require('../features/accounts/photo_verification/verification_access');
+ const env={DATELINE_PHOTO_VERIFICATION_ENABLED:'true',DATELINE_PHOTO_VERIFICATION_PILOT_UIDS:'host,guest'};
+ assert.equal(photoVerificationAccess({},'host'),false);
+ assert.equal(photoVerificationAccess({DATELINE_PHOTO_VERIFICATION_ENABLED:'true'},'host'),false);
+ assert.equal(photoVerificationAccess(env,'host2'),false);
+ assert.equal(photoVerificationAccess(env,'host'),true);
+ const h=await verificationSetup(),gate=u=>photoVerificationAccess(env,u),f=h.feature(gate);
+ await assert.rejects(f.startPhotoVerification('guest2',{photoId:ids[0]}),{code:'failed-precondition'});
+ const own=Accounts.feature(h.db,{check:async()=>true},h.clock,gate);
+ assert.equal((await own.getMyOnboarding('host')).photoVerificationAvailable,true);
+ assert.equal((await own.getMyOnboarding('host2')).photoVerificationAvailable,false);
+});

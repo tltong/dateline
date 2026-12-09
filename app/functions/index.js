@@ -22,7 +22,8 @@ const stripeTest=require('./features/payments/token_wallet/application/stripe_te
     return new (require('stripe'))(key,{maxNetworkRetries:1,timeout:12000});
   }
 });
-const faceEnabled=()=>!demo()&&process.env.DATELINE_PHOTO_VERIFICATION_ENABLED==='true';
+const {photoVerificationAccess}=require('./features/accounts/photo_verification/verification_access');
+const faceEnabled=u=>!demo()&&photoVerificationAccess(process.env,u);
 let faceProvider;
 const photoVerification=require('./features/accounts/photo_verification/photo_verification_module').feature({
   store,media,clock,enabled:faceEnabled,provider:()=>faceProvider??=

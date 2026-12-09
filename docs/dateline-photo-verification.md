@@ -22,7 +22,9 @@ after the user chooses a saved photo and explicitly starts capture.
 
 ## Configure in a nonproduction Firebase environment first
 
-The backend stays disabled unless `DATELINE_PHOTO_VERIFICATION_ENABLED=true`.
+The backend is off by default. With `DATELINE_PHOTO_VERIFICATION_ENABLED=true`, only
+UIDs in `DATELINE_PHOTO_VERIFICATION_PILOT_UIDS` are enabled unless the separate
+`DATELINE_PHOTO_VERIFICATION_PUBLIC=true` flag is explicitly set.
 Set these non-secret values on a release authorized for testing:
 
 - `DATELINE_AWS_REGION=ap-southeast-5`
@@ -47,6 +49,14 @@ not the selfie, facial vector, match score, or AWS credentials.
 Allow at most five starts per user and 200 starts project-wide per UTC day,
 with a short cooldown between starts. Failed or abandoned starts count toward
 the cap. Geographic permission is inherited from the scoped IAM roles.
+
+## One-time Dateline production bootstrap
+
+Run `bash scripts/deploy-dateline-photo-verification.sh` in an authorized
+Google Cloud Shell from a clean checkout. Leave the pilot UID blank to provision
+the backend with verification off, or enter a consenting test account’s UID.
+The script does not publish Hosting. Do not publish Hosting until it verifies
+the scoped backend deployment. No public rollout is included.
 
 ## Release gates
 

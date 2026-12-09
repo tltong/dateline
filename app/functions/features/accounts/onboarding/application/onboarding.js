@@ -26,7 +26,7 @@ function normalize(x={}) {
 const publicFields=({fullName,...p})=>p;
 const missing=x=>[...form.filter(k=>k==='country'?!supportedCountry(x.country):!x[k]),...(x.photos.length===3?[]:['threePhotos'])];
 function feature(store,media,clock,verificationEnabled=()=>false) {
- const view=(a,d,v)=>({registered:!!a,birthYear:a?.birthYear??null,eligible:eligible(a,clock()),complete:!!a?.complete,status:a?.status??null,draft:d??{},...badgeView(d?.photos,v?.verified),photoVerificationAvailable:eligible(a,clock())&&verificationEnabled()});
+ const view=(u,a,d,v)=>({registered:!!a,birthYear:a?.birthYear??null,eligible:eligible(a,clock()),complete:!!a?.complete,status:a?.status??null,draft:d??{},...badgeView(d?.photos,v?.verified),photoVerificationAvailable:eligible(a,clock())&&verificationEnabled(u)});
  const reconcile=async(t,u,photos)=>{
    const path=verificationPath(u),v=await t.get(path);
    if(!v)return null;
@@ -41,13 +41,13 @@ function feature(store,media,clock,verificationEnabled=()=>false) {
  return {
    initializeAccount:(u,{birthYear})=>store.atomic(async t=>{
      const a=await t.get(accounts(u)),d=await t.get(drafts(u));
-     if(a)return view(a,d);
+     if(a)return view(u,a,d);
      const v={birthYear:validYear(birthYear,clock()),status:'active',complete:false,createdAt:clock()};
-     t.set(accounts(u),v);return view(v,null);
+     t.set(accounts(u),v);return view(u,v,null);
    }),
    getMyOnboarding:async(u,{photoIndex,expectedPhotoId}={})=>{
      const a=await store.get(accounts(u));
-     if(photoIndex===undefined)return view(a,await store.get(drafts(u)),eligible(a,clock())?await store.get(verificationPath(u)):null);
+     if(photoIndex===undefined)return view(u,a,await store.get(drafts(u)),eligible(a,clock())?await store.get(verificationPath(u)):null);
      requireEligible(a,clock());
      need(Number.isInteger(photoIndex)&&photoIndex>=0&&photoIndex<3,'invalid-argument','Choose a valid photo.');
      const draft=await store.get(drafts(u));
@@ -58,12 +58,12 @@ function feature(store,media,clock,verificationEnabled=()=>false) {
    updateBirthYear:(u,{birthYear})=>store.atomic(async t=>{
      const a=await t.get(accounts(u));need(a?.status==='active','permission-denied','Account unavailable.');
      const v={...a,birthYear:validYear(birthYear,clock()),updatedAt:clock()};t.set(accounts(u),v);
-     return view(v,await t.get(drafts(u)));
+     return view(u,v,await t.get(drafts(u)));
    }),
    saveProfileDraft:(u,{profile})=>store.atomic(async t=>{
      const a=requireEligible(await t.get(accounts(u)),clock());
      need(!a.complete,'failed-precondition','Use profile editing instead.');
-     const f=normalize(profile);checkCountry(f);const v=await reconcile(t,u,f.photos);t.set(drafts(u),f);return view(a,f,v);
+     const f=normalize(profile);checkCountry(f);const v=await reconcile(t,u,f.photos);t.set(drafts(u),f);return view(u,a,f,v);
    }),
    completeProfile:async (u)=>{
      const first=normalize(await store.get(drafts(u))??{});
@@ -84,7 +84,7 @@ function feature(store,media,clock,verificationEnabled=()=>false) {
      return store.atomic(async t=>{
        const a=requireComplete(await t.get(accounts(u)),clock()),p=await t.get(profiles(u));
        const v=await reconcile(t,u,f.photos);t.set(drafts(u),f);
-       t.set(profiles(u),{...publicFields(f),...(p?.hidden?{hidden:true}:{}),...(v?{verifiedPhotos:v.verified}:{})});return view(a,f,v);
+       t.set(profiles(u),{...publicFields(f),...(p?.hidden?{hidden:true}:{}),...(v?{verifiedPhotos:v.verified}:{})});return view(u,a,f,v);
      });
    }
  };
