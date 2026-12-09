@@ -1,0 +1,54 @@
+name: Dateline new function release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/deploy/dateline-new-functions.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dateline-new-function-release
+  cancel-in-progress: false
+jobs:
+  test:
+    if: github.repository == 'tltong/dateline' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    outputs:
+      intent: ${{ steps.manifest.outputs.intent }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: app/functions/package-lock.json
+      - run: npm ci --prefix app/functions
+      - run: npm test --prefix app/functions
+      - run: node --test app/scripts/*.test.mjs
+      - run: python3 scripts/test-dateline-new-functions.py
+      - name: Validate release request
+        id: manifest
+        run: |
+          intent=$(python3 scripts/dateline-new-functions.py validate .github/deploy/dateline-new-functions.json)
+          printf 'intent=%s\n' "$intent" >> "$GITHUB_OUTPUT"
+  release:
+    if: needs.test.outputs.intent == 'create'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/133153428389/locations/global/workloadIdentityPools/dateline-prod-create/providers/github-main
+          service_account: dateline-ci-create-prod@dateline-bb0ff.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v3
+      - run: python3 scripts/dateline-new-functions.py create .github/deploy/dateline-new-functions.json
