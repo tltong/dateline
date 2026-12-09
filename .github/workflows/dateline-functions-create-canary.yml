@@ -1,0 +1,43 @@
+name: Dateline private function creation canary
+on:
+  push:
+    branches: [dateline-function-provisioning]
+    paths:
+      - '.github/deploy/dateline-create-canary.json'
+      - '.github/workflows/dateline-functions-create-canary.yml'
+      - 'scripts/*dateline-create-canary*'
+permissions:
+  contents: read
+concurrency:
+  group: dateline-private-create-canary
+  cancel-in-progress: false
+jobs:
+  canary:
+    if: github.repository == 'tltong/dateline' && github.ref == 'refs/heads/dateline-function-provisioning'
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/test-dateline-create-canary.py
+      - name: Require explicit creation request
+        id: intent
+        run: |
+          if jq -e '. == {"mode":"create"}' .github/deploy/dateline-create-canary.json; then
+            echo 'enabled=true' >> "$GITHUB_OUTPUT"
+          else
+            jq -e '. == {"mode":"verify"}' .github/deploy/dateline-create-canary.json >/dev/null
+          fi
+      - uses: google-github-actions/auth@v3
+        if: steps.intent.outputs.enabled == 'true'
+        with:
+          workload_identity_provider: projects/133153428389/locations/global/workloadIdentityPools/dateline-create-canary/providers/github-canary
+          service_account: dateline-ci-create-canary@dateline-bb0ff.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v3
+        if: steps.intent.outputs.enabled == 'true'
+      - run: python3 scripts/dateline-create-canary.py .github/deploy/dateline-create-canary.json
+        if: steps.intent.outputs.enabled == 'true'
