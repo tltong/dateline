@@ -49,10 +49,10 @@ trap 'rm -f -- "$ENVFILE"; rm -rf -- "$temp"' EXIT
 for fn in "${EXISTING[@]}"; do
   gcloud functions describe "$fn" --gen2 --region="$REGION" --project="$PROJECT" --format=json > "$temp/$fn.json"
 done
-python3 - "$temp" "$RUNTIME" "$ENVFILE" "$PROJECT" "$pilot" "$AWS_ACCOUNT" "$public" <<'PYCONF'
+python3 - "$temp" "$RUNTIME" "$ENVFILE" "$PROJECT" "$pilot" "$AWS_ACCOUNT" "$public" "$REGION" <<'PYCONF'
 import json,re,sys
 from pathlib import Path
-temp,runtime,file,project,pilot,account,public=sys.argv[1:]
+temp,runtime,file,project,pilot,account,public,region=sys.argv[1:]
 managed={"DATELINE_RUNTIME_ACCOUNT","DATELINE_PHOTO_VERIFICATION_ENABLED",
          "DATELINE_PHOTO_VERIFICATION_PUBLIC","DATELINE_PHOTO_VERIFICATION_PILOT_UIDS",
          "DATELINE_AWS_REGION","DATELINE_AWS_BACKEND_ROLE_ARN","DATELINE_AWS_CAMERA_ROLE_ARN","DATELINE_AWS_AUDIENCE"}
@@ -65,6 +65,10 @@ for fp in sorted(Path(temp).glob("*.json")):
         raise SystemExit("Unexpected runtime account on "+fp.stem+"; stopping before deploy.")
     values=svc.get("environmentVariables",{})
     for k,v in values.items():
+        if k=="FUNCTION_REGION":
+            if v!=region:
+                raise SystemExit("Unexpected function region on "+fp.stem+"; stopping before deploy.")
+            continue
         if k in managed or k in defaults: continue
         if k not in {"MEDIA_BUCKET","DATELINE_STRIPE_TEST_ENABLED"} or not isinstance(v,str) or not re.fullmatch(r"[A-Za-z0-9._-]+",v):
             raise SystemExit("Unexpected environment configuration on "+fp.stem+"; stopping before deploy.")
