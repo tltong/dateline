@@ -1,7 +1,11 @@
 {
-  "mode": "release",
+  "mode": "verify",
   "functions": [
+    "getMyOnboarding",
+    "getMyPaymentStatus",
+    "stripeWebhook",
+    "advanceDateLifecycle",
     "datelineApi"
   ],
-  "request": "Verify keyless, source-only redeployment of the new Dateline gateway"
+  "request": "Default to verification; a release requires an explicit request on main"
 }
