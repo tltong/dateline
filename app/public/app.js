@@ -1,3 +1,4 @@
+import {prepareProfilePhoto} from './features/accounts/profile_management/components/photo_upload.js';
 import {attachPhotoVerification} from './features/accounts/photo_verification/verification_ui.js';
 import {attachProfilePhotos,collectProfilePhotos,profileBadge} from './features/accounts/profile_management/components/photos.js';
 import {renderProfile,renderDeletion,handleProfileLocation} from './features/accounts/profile_management/profile_management_module.js';
@@ -155,7 +156,15 @@ async function click(b){
  if(['discover','mine','applications','invites','wallet','profile','admin','inbox','newDate'].includes(a))return screen(a);
  if(a==='out'){signedOut=true;restoreDestination();return client.out();}
  if(a==='google')return client.google();
- if(a==='complete'){const r=await call('completeProfile');if(!r.complete)throw new Error('Still needed: '+r.missing.join(', '));await refresh();return screen('discover');}
+ if(a==='complete'){
+   const editor=root.querySelector('form#profile');
+   if(editor&&!editor.reportValidity())return;
+   // Complete saves the form as shown, including a newly chosen photo.
+   if(editor)await saveProfileForm(data(editor),false,true);
+   const r=await call('completeProfile');
+   if(!r.complete)throw new Error('Still needed: '+r.missing.map(x=>x==='photo'?'one profile photo':x).join(', '));
+   await refresh();return screen('discover');
+ }
  if(a==='nextRefs')return screen(view,{before:b.dataset.before});
  if(a==='datePreview')return screen('datePreview',{dateId:b.dataset.id});
  if(a==='dateDetail')return screen('dateDetail',{dateId:b.dataset.id});
@@ -202,6 +211,14 @@ async function click(b){
  }
 
 }
+async function saveProfileForm(fields,editing,requirePhoto=editing){
+ status.textContent='Saving profile…';
+ const photos=await collectProfilePhotos(state.draft?.photos??[],fields,
+   async file=>client.upload(await prepareProfilePhoto(file)),requirePhoto);
+ const profile=Object.fromEntries(Object.entries(fields).filter(([k])=>!/^(photo|removePhoto)/.test(k)));
+ await call(editing?'updateMyProfile':'saveProfileDraft',{profile:{...profile,photos}});
+ status.textContent='';
+}
 async function submit(f){
  const x=data(f);
  if(f.id==='auth')return client[x.mode](x.email,x.password);
@@ -209,9 +226,7 @@ async function submit(f){
    await call(state.registered?'updateBirthYear':'initializeAccount',{birthYear:Number(x.birthYear)});await refresh();return screen(state.eligible&&!state.complete?'profile':state.eligible?'discover':'profile');
  }
  if(f.id==='profile'){
-   const photos=await collectProfilePhotos(state.draft?.photos??[],x,client.upload,state.complete);
-   const profile=Object.fromEntries(Object.entries(x).filter(([k])=>!/^(photo|removePhoto)/.test(k)));
-   await call(state.complete?'updateMyProfile':'saveProfileDraft',{profile:{...profile,photos}});await refresh();ctx.editProfile=false;return render();
+   await saveProfileForm(x,state.complete);await refresh();ctx.editProfile=false;return render();
  }
  if(f.id==='filters'){
    const {from,to,...rest}=x;filter={...rest,fromDisplay:from,toDisplay:to};

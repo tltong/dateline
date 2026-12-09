@@ -9,7 +9,7 @@ export function profileGallery(indexes,attrs=()=>'',title='Profile',verified=[])
   '<p class="fine">No photos uploaded.</p>';
 }
 export function profileEditorPhotos(saved,verified=[],canVerify=false){
- return '<section class="editor-photos"><h2>Photos</h2><p class="fine">Three photos are required. The first is your main photo.</p><div class="photo-tiles">'+
+ return '<section class="editor-photos"><h2>Photos</h2><p class="fine">One photo is required. You can add up to three. The first is your main photo.</p><div class="photo-tiles">'+
  indexes.map(i=>'<div class="photo-tile" data-photo-slot="'+i+'"><button type="button" class="photo-tile-preview" data-open-photo aria-label="Enlarge photo '+(i+1)+'"'+(saved[i]?'':' hidden')+'>'+
  thumbs(i,saved[i]?'data-own-photo':'')+'</button><label class="photo-pick">'+(saved[i]?'Replace':'Add')+' '+(i===0?'main photo':'photo '+(i+1))+
  '<input type="file" name="photo'+i+'" accept="'+mediaTypes+'"></label><button type="button" data-remove-photo'+(saved[i]?'':' hidden')+'>Remove</button>'+photoBadge(saved[i]&&verified[i])+(saved[i]&&canVerify&&!verified[i]?'<button type="button" data-verify-photo="'+i+'">Verify photo</button>':'')+'<input name="removePhoto'+i+'" type="hidden" value=""></div>').join('')+'</div></section>';
@@ -19,10 +19,13 @@ export function profileRows(p,E,labels={}){
  const display=(k,v)=>k==='height'?v+' cm':k==='country'?({MY:'Malaysia',SG:'Singapore'}[v]??v):k==='gender'?({Man:'Male',Woman:'Female'}[v]??v):v;
  return '<dl class="profile-details">'+rows.filter(([k])=>p[k]!==null&&p[k]!==undefined&&p[k]!=='').map(([k,label])=>'<div><dt>'+E(label)+'</dt><dd>'+E(display(k,p[k]))+'</dd></div>').join('')+'</dl>';
 }
-export async function collectProfilePhotos(saved,fields,upload,requireThree){
+export async function collectProfilePhotos(saved,fields,upload,requirePhoto){
  const plan=indexes.map(i=>fields['photo'+i]?.size?fields['photo'+i]:fields['removePhoto'+i]?null:saved[i]);
- if(requireThree&&plan.filter(Boolean).length!==3)throw new Error('Keep three photos. Add a replacement before saving.');
- return Promise.all(plan.filter(Boolean).map(item=>typeof item==='string'?item:upload(item)));
+ if(requirePhoto&&!plan.some(Boolean))throw new Error('Keep at least one profile photo, or add a replacement before saving.');
+ return Promise.all(plan.map(async (item,i)=>{
+  if(!item||typeof item==='string')return item;
+  try{return await upload(item);}catch(error){throw new Error('Photo '+(i+1)+': '+(error?.message||'Upload failed. Please try again.'));}
+ })).then(items=>items.filter(Boolean));
 }
 const allowed=new Set(mediaTypes.split(','));
 function mediaUrl(r){return allowed.has(r?.type)&&r.data?'data:'+r.type+';base64,'+r.data:null;}
