@@ -29,3 +29,5 @@ jobs:
       - run: node --test scripts/*.test.mjs
       - run: find public -name '*.js' -exec sh -c 'node --input-type=module --check < "$1"' _ {} \;
       - run: npx --yes firebase-tools@15.38.1 emulators:exec --project demo-instadate2 --only auth,firestore,storage 'node scripts/emulator-smoke.mjs --direct'
+      - run: npx --yes firebase-tools@15.38.1 emulators:exec --project demo-instadate2 --only auth,functions 'node scripts/gateway-smoke.mjs'
+      - run: python3 ../scripts/test-dateline-gateway-iam.py

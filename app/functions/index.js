@@ -94,3 +94,16 @@ exports.provisioningSmoke=onCall({region:'asia-southeast1',maxInstances:1},r=>{
   if(!r.auth?.uid)throw new HttpsError('unauthenticated','Sign in first.');
   return {ok:true};
 });
+
+// Future first-party operations use an explicit signed-in gateway. Existing
+// Firebase callable names and their authorization checks are unchanged.
+const datelineGateway=require('./features/platform/api_gateway/api_gateway_module').gateway(
+  uid=>store.get(accounts.accounts(uid)));
+exports.datelineApi=onCall({region:'asia-southeast1',invoker:'public',maxInstances:4,timeoutSeconds:30},async request=>{
+  try{return await datelineGateway(request);}
+  catch(e){
+    if(e instanceof AppError)throw new HttpsError(e.code,e.message);
+    logger.error('Dateline gateway failed',{errorType:e?.name??'unknown'});
+    throw new HttpsError('internal','Could not complete this action.');
+  }
+});
