@@ -17,7 +17,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('release', HERE / 'dateline-functions-ci.py')
 ci = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ci)
-FN = 'dateline-ci-create-canary'
+FN = 'dateline-ci-create-canary-v2'
 PATH = ci.FUNCTIONS + '/' + FN
 RUNTIME = 'dateline-ci-canary-runtime@' + ci.PROJECT + '.iam.gserviceaccount.com'
 BUILD = 'dateline-ci-canary-builder@' + ci.PROJECT + '.iam.gserviceaccount.com'

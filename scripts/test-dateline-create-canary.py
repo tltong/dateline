@@ -41,7 +41,7 @@ class TestCanary(unittest.TestCase):
             self.run_mode('create')
         _, verb, path, body = api.call_args_list[1].args
         self.assertEqual(verb, 'POST')
-        self.assertTrue(path.endswith('?functionId=dateline-ci-create-canary'))
+        self.assertTrue(path.endswith('?functionId=dateline-ci-create-canary-v2'))
         self.assertEqual(body['serviceConfig']['ingressSettings'], 'ALLOW_INTERNAL_ONLY')
         self.assertEqual(body['serviceConfig']['environmentVariables'], {'DATELINE_CANARY': 'keyless-create'})
         self.assertNotIn('secretEnvironmentVariables', body['serviceConfig'])
