@@ -1,3 +1,4 @@
+import {renderSafetyDashboard,handleSafetyAction,safetyActions} from './features/safety/share_my_date/owner.js';
 import {prepareProfilePhoto} from './features/accounts/profile_management/components/photo_upload.js';
 import {attachPhotoVerification} from './features/accounts/photo_verification/verification_ui.js';
 import {attachProfilePhotos,collectProfilePhotos,profileBadge} from './features/accounts/profile_management/components/photos.js';
@@ -34,7 +35,7 @@ const card=(d,action)=>{
 };
 function setNav(){
  if(!user){nav.replaceChildren();return;}
- const links=[['discover','Discovery'],['mine','My Dates'],['applications','Applications'],['invites','Invitations'],['wallet','Wallet'],['inbox','Inbox'],['profile','Profile'],['out','Sign out']];
+ const links=[['discover','Discovery'],['safetyDashboard','Date Dashboard'],['mine','My Dates'],['applications','Applications'],['invites','Invitations'],['wallet','Wallet'],['inbox','Inbox'],['profile','Profile'],['out','Sign out']];
  if(admin)links.splice(-1,0,['admin','Admin']);
  nav.innerHTML=links.map(([a,b])=>a==='out'?btn(a,b):'<a data-page="'+E(a)+'" href="'+E(pageHref(a))+'"'+(view===a?' aria-current="page"':'')+'>'+E(b)+'</a>').join('');
  if(state?.eligible)call('countUnreadNotifications').then(r=>{const x=nav.querySelector('[data-page="inbox"]');if(x)x.textContent='Inbox'+(r.count?' ('+(r.count>100?'100+':r.count)+')':'');}).catch(()=>{});
@@ -82,7 +83,7 @@ function timezoneMoment(local,zone){
 const venueUi={root,status,call,btn,E,rid};
 function rowDates(rows,a){return rows.map(d=>card(d,a)).join('')||'<p class="empty">No dates to show.</p>';}
 const renderers={profile:renderProfile,deleteConfirm:renderDeletion,discover:renderDiscovery,datePreview:renderDatePreview,
- mine:renderMyDates,newDate:renderNewDate,editDate:renderEditDate,dateDetail:renderDateDetails,guestProfile:renderGuestProfile,
+ safetyDashboard:renderSafetyDashboard,mine:renderMyDates,newDate:renderNewDate,editDate:renderEditDate,dateDetail:renderDateDetails,guestProfile:renderGuestProfile,
  applications:renderInteractions,invites:renderInteractions,chat:renderChat,wallet:renderWallet,inbox:renderInbox,
  blockConfirm:renderBlock,admin:renderAdmin};
 let releaseProfilePhotos=()=>{};
@@ -131,6 +132,7 @@ function actionForm(title,action,guest=''){
 async function refresh(){state=await call('getMyOnboarding');}
 async function click(b){
  const a=b.dataset.action;
+ if(safetyActions.has(a))return handleSafetyAction(a,b,{call,render,status});
  if(['discover','mine','applications','invites','wallet','profile','admin','inbox','newDate'].includes(a))return screen(a);
  if(a==='out'){signedOut=true;restoreDestination();return client.out();}
  if(a==='google')return client.google();

@@ -1,3 +1,4 @@
+import {currentPosition} from '../../../utils/location/geolocation.js';
 import {profileGallery,profileEditorPhotos,profileRows,profileBadge} from './components/photos.js';
 // Choices match the original Flutter sign-up. Keep stored gender and country codes
 // stable because Discovery and Google Places use them.
@@ -71,9 +72,7 @@ export async function handleProfileLocation(button,call,geolocation=globalThis.n
  button.disabled=true;
  status.textContent='Finding your approximate location…';
  try {
-  const {coords}=await new Promise((resolve,reject)=>geolocation.getCurrentPosition(resolve,reject,{
-   enableHighAccuracy:false,timeout:10000,maximumAge:60000
-  }));
+  const coords=await currentPosition({provider:geolocation,highAccuracy:false,timeout:10000,maxAge:60000});
   if(!f.isConnected)return;
   const r=await call('suggestProfileLocation',{
    latitude:Number(coords.latitude.toFixed(3)),longitude:Number(coords.longitude.toFixed(3))

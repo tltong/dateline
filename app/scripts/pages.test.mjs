@@ -4,8 +4,8 @@ import {readFile} from 'node:fs/promises';
 import {pages,pageHref,readRoute,safeReturnPath} from '../public/utils/navigation/routes.mjs';
 const origin='https://instadate.example';
 test('each route has one distinct physical feature HTML document',async()=>{
- assert.equal(Object.keys(pages).length,17);
- assert.equal(new Set(Object.values(pages)).size,17);
+ assert.equal(Object.keys(pages).length,18);
+ assert.equal(new Set(Object.values(pages)).size,18);
  for(const [name,path] of Object.entries(pages)){
    assert.equal(readRoute(path).view,name);
    const html=await readFile(new URL('../public'+path,import.meta.url),'utf8');

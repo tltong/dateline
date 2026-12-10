@@ -54,6 +54,8 @@ assert.deepEqual((await call(host,'getMyOnboarding')).draft.photos,before.photos
 assert.deepEqual((await call(host,'updateMyProfile',{profile:{...before,photos:[newPhoto]}})).draft.photos,[newPhoto]);
 assert.equal((await call(host,'getMyOnboarding',{photoIndex:0,expectedPhotoId:newPhoto})).type,'image/png');
 console.log('Profile smoke: one photo completed onboarding, removing the last was rejected, replacement saved and read back.');
+const share=(u,operation,payload={})=>call(u,'datelineApi',{version:1,operation:'shareDate.'+operation,payload}).then(r=>r.result);
+const view=(token,operation='details',options={})=>call(null,'getVenueDetails',{shareView:{token,operation,...options}});
 const start=Math.floor((Date.now()+4*3600000)/60000)*60000;
 const d=(await call(host,'createDate',{requestId:crypto.randomUUID(),date:{startsAt:start,localTime:new Date(start+8*3600000).toISOString().slice(0,16),timeZone:'Asia/Kuala_Lumpur',
  placeId:'demo-kuala-lumpur-cafe',country:'MY',city:'Kuala Lumpur',area:'Bukit Bintang',locationNote:'Use the side entrance.',dateType:'Meal',whoPays:'Split',openTo:'Both',prestige:'$'}})).dateId;
@@ -69,9 +71,31 @@ await call(guest,'confirmDate',{dateId:d,requestId:crypto.randomUUID()});
 assert.equal((await call(guest,'getMyRelatedDate',{dateId:d})).locationNote,'Use the side entrance.');
 assert.ok((await call(guest,'getMyRelatedDate',{dateId:d})).venue);
 assert.equal((await call(host,'getMyTokenWallet')).balance,19);
+assert.equal((await share(host,'status',{dateId:d})).hasLink,false);
+const hostShare=await share(host,'create',{dateId:d}),guestShare=await share(guest,'create',{dateId:d});
+assert.notEqual(hostShare.token,guestShare.token);
+assert.equal(hostShare.expiresAt,start+7*86400000);
+const linked=await view(hostShare.token);
+assert.equal(linked.status,'scheduled');assert.equal(linked.venue,'Demo Café (fictional)');
+assert.equal(linked.locationNote,'Use the side entrance.');
+assert.deepEqual(linked.people,[{displayName:'Host',photoCount:1},{displayName:'Guest',photoCount:1}]);
+assert.equal((await view(hostShare.token,'photo',{person:1,index:0})).type,'image/png');
+assert.equal((await view(guestShare.token)).items.length,0);
+await assert.rejects(call(null,'getVenueDetails',{placeId:'demo-kuala-lumpur-cafe'}),{status:'UNAUTHENTICATED'});
+await assert.rejects(share(null,'create',{dateId:d}),{status:'UNAUTHENTICATED'});
+await assert.rejects(view('a'.repeat(21)+'A'),{status:'NOT_FOUND'});
+if(!direct){
+ const http=await fetch(base+'getVenueDetails',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({data:{shareView:{token:hostShare.token,operation:'details'}}})});
+ assert.equal(http.status,200);
+ assert.match(http.headers.get('cache-control')??'',/no-store/);
+}
+console.log('Share My Date smoke: independent links, anonymous recipient details and photo, no-store and signed-in writes passed.');
 assert.equal((await call(guest,'getMyTokenWallet')).balance,19);
 await call(guest,'cancelDate',{dateId:d,requestId:crypto.randomUUID()});
 assert.equal((await call(host,'getMyTokenWallet')).balance,20);
 assert.equal((await call(guest,'getMyRelatedDate',{dateId:d})).venue,undefined);
 assert.equal((await call(host,'getMyDate',{dateId:d})).state,'cancelled');
+assert.equal((await view(hostShare.token)).status,'cancelled');
+assert.equal((await view(hostShare.token)).expiresAt,hostShare.expiresAt);
 console.log('Emulator smoke: Auth, Storage, dates, hidden venue, tokens, cancellation passed.');

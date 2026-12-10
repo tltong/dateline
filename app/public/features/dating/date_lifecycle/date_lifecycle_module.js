@@ -1,3 +1,4 @@
+import {shareControls,shareOperation} from '../../safety/share_my_date/owner.js';
 import {profileGallery,profileRows,profileBadge} from '../../accounts/profile_management/components/photos.js';
 export async function renderInteractions({view,ctx,state,user,filter,call,current,useEmulators,ui}){
  const {E,form,fields,inpt,select,btn,tag,fmt,rowDates,actionForm,T,PAY,OPEN,PRE}=ui;
@@ -32,6 +33,15 @@ export async function renderDateDetails({view,ctx,state,user,filter,call,current
      if(d.state==='confirmed'&&d.status==='confirmed')html+=actionForm('Cancel date','cancelDate');
      if(d.status==='invited'&&['active','applied'].includes(d.state))html+=actionForm('Apply','applyForDate')+actionForm('Decline invitation','declineInvitation');
      html+=btn('chat','View thread','data-guest="'+E(user.uid)+'"')+btn('block','Review block','data-guest="'+E(d.hostUid)+'"')+btn('reportDate','Report date');
+   }
+
+   if(['confirmed','completed','cancelled'].includes(d.state)&&(d.viewerIsHost||d.status==='confirmed'||d.status==='cancelled')){
+     try{
+       const item=await shareOperation(call,'status',{dateId:d.dateId});
+       if(current())html+=shareControls(ui,item);
+     }catch(e){
+       if(e.code!=='functions/not-found'&&e.code!=='not-found'&&d.state==='confirmed')html+='<p>Share My Date is temporarily unavailable.</p>';
+     }
    }
 
  return html;
