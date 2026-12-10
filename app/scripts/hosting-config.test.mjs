@@ -27,3 +27,35 @@ test('rejects mismatched projects and a missing bucket',async()=>{
   assert.equal(await getHostedFirebaseConfig(simulate(approved,{...config,projectId:'another-project'}).fetcher),null);
   assert.equal(await getHostedFirebaseConfig(simulate(approved,{...config,storageBucket:''}).fetcher),null);
 });
+
+test('slow responses do not share a five-second deadline',async(t)=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const signals=[];
+  const load = getHostedFirebaseConfig((url,{signal,cache})=>new Promise((resolve,reject)=>{
+    assert.equal(cache,'no-store');
+    signals.push(signal);
+    signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+    setTimeout(()=>resolve({ok:true,json:async()=>url==='/dateline-release.json'?approved:config}),4000);
+  }));
+  t.mock.timers.tick(4000);
+  // Let the first JSON body resolve and the second request start.
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(signals.length,2);
+  assert.notEqual(signals[0],signals[1]);
+  t.mock.timers.tick(4000);
+  assert.deepEqual(await load,config);
+});
+
+test('loads on browsers without AbortSignal.timeout',async(t)=>{
+  t.mock.method(AbortSignal,'timeout',()=>{throw new Error('Unsupported');});
+  assert.deepEqual(await getHostedFirebaseConfig(simulate(approved,config).fetcher),config);
+});
+
+test('still fails closed when a request hangs',async(t)=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const load = getHostedFirebaseConfig((url,{signal})=>new Promise((_,reject)=>{
+    signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+  }));
+  t.mock.timers.tick(12_000);
+  assert.equal(await load,null);
+});
