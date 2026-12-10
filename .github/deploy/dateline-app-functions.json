@@ -1,11 +1,9 @@
 {
-  "mode": "verify",
+  "mode": "release",
   "functions": [
-    "getMyOnboarding",
-    "getMyPaymentStatus",
-    "stripeWebhook",
-    "advanceDateLifecycle",
-    "datelineApi"
+    "datelineApi",
+    "getVenueDetails",
+    "advanceDateLifecycle"
   ],
-  "request": "Default to verification; a release requires an explicit request on main"
+  "request": "Release Share My Date owner gateway, anonymous read branch and expiry cleanup"
 }

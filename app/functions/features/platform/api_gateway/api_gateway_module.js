@@ -42,8 +42,9 @@ function buildGateway({getAccount,operations}){
   };
 }
 
-function gateway(getAccount){
+function gateway(getAccount,additional={}){
   return buildGateway({getAccount,operations:{
+    ...additional,
     'system.ping':{
       policy:'signed-in',
       parse(payload){

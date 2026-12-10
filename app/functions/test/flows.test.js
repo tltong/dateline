@@ -434,3 +434,91 @@ test('public free-text fields reject explicit venue identifiers, addresses and p
    {comment:'Meet near 31 Jalan Test'}, {comment:'1.2868, 103.8520'}, {dateType:'Other',customDateType:'Test private'}])
   await assert.rejects(h.create('host',4,fields),{code:'invalid-argument'});
 });
+
+const {feature:ShareDates,ownerOperations,recipientEndpoint}=require('../features/safety/share_my_date/share_my_date_module');
+const {gateway}=require('../features/platform/api_gateway/api_gateway_module');
+const {validShareToken}=require('../utils/security/share_token');
+
+async function safetyFixture(){
+ const h=await setup();
+ const fetched=[];
+ const share=ShareDates({store:h.db,clock:h.clock,
+  places:{venueForGuest:async()=>({venue:'Safety Test Café',address:'12 Test Road'})},
+  media:{read:async(uid,photoId)=>{fetched.push([uid,photoId]);return {type:'image/png',data:'test-fixture'};}}});
+ const owner=gateway(uid=>h.db.get(Accounts.accounts(uid)),ownerOperations(share));
+ const pub=recipientEndpoint(share,()=>true);
+ const execute=(uid,operation,payload)=>owner({auth:uid?{uid,token:{}}:undefined,data:{version:1,operation:'shareDate.'+operation,payload}}).then(x=>x.result);
+ const get=(token,operation='details',options={})=>pub({data:{shareView:{token,operation,...options}}});
+ async function createConfirmed(u='host',g='guest',hours=4,extra={}){
+  const dateId=await h.create(u,hours,extra);
+  await assert.rejects(execute(u,'create',{dateId}),{code:'not-found'});
+  await h.run('applyForDate',g,dateId);
+  await h.run('acceptApplicant',u,dateId,{guestId:g});
+  await assert.rejects(execute(g,'create',{dateId}),{code:'not-found'});
+  await h.run('confirmDate',g,dateId);
+  return dateId;
+ }
+ return {...h,share,owner,execute,get,createConfirmed,fetched};
+}
+test('Share My Date is opt-in, idempotent and per participant; no identifying IDs in public results',async()=>{
+ const h=await safetyFixture(),dateId=await h.createConfirmed('host','guest',4,{locationNote:'Use the side door'});
+ assert.equal((await h.execute('host','status',{dateId})).hasLink,false);
+ await assert.rejects(h.execute(null,'create',{dateId}),{code:'unauthenticated'});
+ await assert.rejects(h.execute('guest2','create',{dateId}),{code:'not-found'});
+ const [one,again]=await Promise.all([h.execute('host','create',{dateId}),h.execute('host','create',{dateId})]);
+ const other=await h.execute('guest','create',{dateId});
+ assert.equal(validShareToken(one.token),true);assert.equal(one.token,again.token);assert.notEqual(one.token,other.token);
+ assert.equal(one.expiresAt,T+4*H+7*86400000);
+ const p=await h.get(one.token);
+ assert.deepEqual(p.people,[{displayName:'host',photoCount:3},{displayName:'guest',photoCount:3}]);
+ assert.equal(p.venue,'Safety Test Café');assert.equal(p.locationNote,'Use the side door');assert.equal(p.status,'scheduled');
+ assert.deepEqual(p.items,[]);
+ for(const name of ['dateId','token','owner','hostUid','selectedGuest','placeId','fullName'])assert.equal(Object.hasOwn(p,name),false);
+ await h.get(one.token,'photo',{person:1,index:2});
+ assert.deepEqual(h.fetched,[['guest',PHOTOS[2]]]);
+ await assert.rejects(h.get(one.token,'photo',{person:2,index:0}),{code:'not-found'});
+ await assert.rejects(h.get('not-a-token'),{code:'not-found'});
+});
+test('independent owner check-ins, completion, expiry and batched purge',async()=>{
+ const h=await safetyFixture(),dateId=await h.createConfirmed(),a=(await h.execute('host','create',{dateId})).token,
+  b=(await h.execute('guest','create',{dateId})).token;
+ await assert.rejects(h.execute('host','checkIn',{dateId,requestId:'first'}),{code:'failed-precondition'});
+ h.at(T+4*H);await h.events.advanceDue();
+ const gps={latitude:3.14,longitude:101.67,accuracy:8,capturedAt:h.clock()};
+ await h.execute('host','checkIn',{dateId,requestId:'first',location:gps});
+ await h.execute('host','checkIn',{dateId,requestId:'first',location:gps}); // retry does not create a row
+ await h.execute('guest','checkIn',{dateId,requestId:'guest-first'});
+ const publicA=await h.get(a),publicB=await h.get(b);
+ assert.deepEqual(publicA.items,[{at:h.clock(),position:gps}]);
+ assert.deepEqual(publicB.items,[{at:h.clock(),position:null}]);
+ assert.equal((await h.execute('host','dashboard',{})).active.dateId,dateId);
+ await h.execute('host','conclude',{dateId});
+ await assert.rejects(h.execute('host','checkIn',{dateId,requestId:'another'}),{code:'failed-precondition'});
+ assert.equal((await h.get(a)).status,'concluded');assert.equal((await h.get(b)).status,'inProgress');
+ await h.execute('guest','checkIn',{dateId,requestId:'guest-second',location:gps});
+ assert.equal((await h.get(b)).items.length,2);
+ assert.equal((await h.execute('host','dashboard',{})).past[0].token,a);
+ h.at(T+4*H+7*86400000);
+ await assert.rejects(h.get(a),{code:'not-found'});
+ await assert.rejects(h.get(a,'history'),{code:'not-found'});
+ await assert.rejects(h.get(a,'photo',{person:0,index:0}),{code:'not-found'});
+ await h.share.removeExpiredPins();
+ assert.deepEqual(await h.db.list('safetyLinks'),[]);
+ assert.equal((await h.execute('host','status',{dateId})).hasLink,true);
+ assert.equal((await h.execute('host','status',{dateId})).token,null);
+});
+test('cancelled links remain readable and reject new check-ins; next date replaces dashboard without false conclusion',async()=>{
+ const h=await safetyFixture(),d=await h.createConfirmed('host','guest',4),a=(await h.execute('host','create',{dateId:d})).token;
+ await h.run('cancelDate','host',d);
+ assert.equal((await h.get(a)).status,'cancelled');
+ await assert.rejects(h.execute('guest','create',{dateId:d}),{code:'failed-precondition'});
+ await assert.rejects(h.execute('host','checkIn',{dateId:d,requestId:'late'}),{code:'failed-precondition'});
+ const old=await h.createConfirmed('host','guest',6),oldLink=(await h.execute('host','create',{dateId:old})).token;
+ const next=await h.createConfirmed('host','guest2',9);
+ h.at(T+8*H);assert.equal((await h.execute('host','dashboard',{})).active.dateId,old);
+ h.at(T+9*H);
+ const list=await h.execute('host','dashboard',{});
+ assert.equal(list.active.dateId,next);assert.equal(list.past[0].token,oldLink);
+ assert.equal((await h.get(oldLink)).status,'inProgress');
+ await assert.rejects(h.execute('host','checkIn',{dateId:old,requestId:'old'}),{code:'failed-precondition'});
+});

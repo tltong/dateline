@@ -10,6 +10,9 @@ const accounts=require('./features/accounts/onboarding/onboarding_module');
 const {store,media,auth}=createFirebaseServices(),clock=Date.now;
 const life=require('./features/dating/date_lifecycle/date_lifecycle_module').feature(store,clock);
 const places=require('./features/dating/venues/venues_module').feature(store,clock);
+const shareModule=require('./features/safety/share_my_date/share_my_date_module');
+const shareDate=shareModule.feature({store,media,places,clock});
+const shareRecipient=shareModule.recipientEndpoint(shareDate);
 const discovery=require('./features/dating/date_discovery/date_discovery_module').feature(store,clock);
 const {createReverseGeocoder}=require('./utils/location/reverse_geocode');
 const demo=()=>process.env.FUNCTIONS_EMULATOR==='true'&&/^demo-/.test(process.env.GCLOUD_PROJECT??'');
@@ -63,6 +66,14 @@ for (const [name,handle] of Object.entries(endpoints)) {
    ...(!demo()&&name==='suggestProfileLocation'?{secrets:[geocodingKey]}:{}),
    ...(!demo()&&name==='startTokenPurchase'?{secrets:[stripeTestKey]}:{}),
    ...(Object.hasOwn(photoVerification,name)?{timeoutSeconds:60,maxInstances:4}:{})},async r=>{
+   if(name==='getVenueDetails'&&r.data&&Object.hasOwn(r.data,'shareView')){
+     try{return await shareRecipient(r);}
+     catch(e){
+       if(e instanceof AppError)throw new HttpsError(e.code,e.message);
+       logger.error('Shared date view failed',{errorType:e?.name??'unknown'});
+       throw new HttpsError('internal','Could not open the shared date.');
+     }
+   }
    if(!r.auth?.uid)throw new HttpsError('unauthenticated','Sign in first.');
    if((name==='seedMyTestTokens'||name==='tickDemoDates')&&!demo())throw new HttpsError('permission-denied','Emulator only.');
    const data=r.data??{};
@@ -81,7 +92,14 @@ for (const [name,handle] of Object.entries(endpoints)) {
    }
  });
 }
-exports.advanceDateLifecycle=onSchedule({schedule:'every 1 minutes',region:'asia-southeast1',timeZone:'UTC',maxInstances:1},()=>life.advanceDue());
+exports.advanceDateLifecycle=onSchedule({schedule:'every 1 minutes',region:'asia-southeast1',timeZone:'UTC',maxInstances:1},async event=>{
+ const result=await life.advanceDue();
+ // Expiry is enforced at read time; this periodic pass removes expired pins and tokens.
+ const scheduled=new Date(event.scheduleTime??clock()).getUTCMinutes();
+ if(scheduled%15===0)try{await shareDate.removeExpiredPins();}
+ catch(e){logger.error('Shared date cleanup failed',{errorType:e?.name??'unknown'});}
+ return result;
+});
 
 // Same URL as the paused bootstrap. Only verified sandbox sessions may fulfil sandbox orders.
 exports.stripeWebhook=onRequest({region:'asia-southeast1',invoker:'public',cors:false,
@@ -98,7 +116,7 @@ exports.provisioningSmoke=onCall({region:'asia-southeast1',maxInstances:1},r=>{
 // Future first-party operations use an explicit signed-in gateway. Existing
 // Firebase callable names and their authorization checks are unchanged.
 const datelineGateway=require('./features/platform/api_gateway/api_gateway_module').gateway(
-  uid=>store.get(accounts.accounts(uid)));
+  uid=>store.get(accounts.accounts(uid)),shareModule.ownerOperations(shareDate));
 exports.datelineApi=onCall({region:'asia-southeast1',invoker:'public',maxInstances:4,timeoutSeconds:30},async request=>{
   try{return await datelineGateway(request);}
   catch(e){
