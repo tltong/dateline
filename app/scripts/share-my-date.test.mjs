@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {renderDateDetails} from '../public/features/dating/date_lifecycle/date_lifecycle_module.js';
 import {currentPosition} from '../public/utils/location/geolocation.js';
-import {shareUrl,shareControls,renderSafetyDashboard} from '../public/features/safety/share_my_date/owner.js';
+import {shareUrl,shareControls,loadDateSharing,renderSafetyDashboard} from '../public/features/safety/share_my_date/owner.js';
 
 test('capability stays in the URL fragment, not in the request path or query',()=>{
  const u=new URL(shareUrl('a'.repeat(21)+'A','https://dateline.example'));
@@ -34,4 +35,48 @@ test('recipient HTML has only generic metadata and does not load the signed-in a
  const html=await readFile(new URL('../public/share/index.html',import.meta.url),'utf8');
  assert.match(html,/noindex, nofollow, noarchive/);assert.match(html,/no-referrer/);
  assert.doesNotMatch(html,/src="\/app\.js"|googleapis|og:image/);
+});
+
+test('confirmed date details render before the sharing request',async()=>{
+ const calls=[];
+ const call=async(name)=>{
+  calls.push(name);
+  if(name==='getMyRelatedDate')return {dateId:'d',startsAt:0,dateType:'Meal',state:'confirmed',status:'confirmed',venue:{venue:'Cafe'},locationNote:'Outside'};
+  assert.fail('Unexpected blocking request: '+name);
+ };
+ const session={ctx:{dateId:'d'},current:()=>true,user:{uid:'guest'},ui:{...ui,tag:()=>'',actionForm:()=>''}};
+ const html=await renderDateDetails({...session,call});
+ assert.match(html,/Cafe[\s\S]*Outside[\s\S]*data-date-sharing="d"/);
+ assert.deepEqual(calls,['getMyRelatedDate']);
+ const accepted=await renderDateDetails({...session,call:async()=>({dateId:'d',state:'accepted',status:'accepted'})});
+ const otherApplicant=await renderDateDetails({...session,call:async()=>({dateId:'d',state:'confirmed',status:'applied'})});
+ for(const unshared of [accepted,otherApplicant])assert.doesNotMatch(unshared,/data-date-sharing/);
+});
+
+test('late sharing controls only populate the still-current signed-in date',async()=>{
+ const target={dataset:{dateSharing:'d',dateState:'confirmed'}};
+ let resolve;
+ const call=(name,payload)=>{
+  assert.equal(name,'datelineApi');
+  assert.deepEqual(payload,{version:1,operation:'shareDate.status',payload:{dateId:'d'}});
+  return new Promise(done=>{resolve=done;});
+ };
+ let active=true;
+ const pending=loadDateSharing(target,{call,ui,current:()=>active});
+ assert.equal(target.innerHTML,undefined);
+ active=false;
+ resolve({result:{dateId:'d',canCreate:true}});
+ await pending;
+ assert.equal(target.innerHTML,undefined);
+
+ const visible=loadDateSharing(target,{call,ui,current:()=>true});
+ resolve({result:{dateId:'d',canCreate:true}});
+ await visible;
+ assert.match(target.innerHTML,/Create share link/);
+});
+
+test('sharing lookup failure does not replace date details',async()=>{
+ const target={dataset:{dateSharing:'d',dateState:'confirmed'}};
+ await loadDateSharing(target,{ui,current:()=>true,call:async()=>{throw new Error('offline');}});
+ assert.match(target.textContent,/temporarily unavailable/);
 });

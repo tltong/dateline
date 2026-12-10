@@ -13,9 +13,13 @@ async function readHostingJson(fetcher, url) {
 }
 export async function getHostedFirebaseConfig(fetcher) {
   try {
-    const release = await readHostingJson(fetcher, '/dateline-release.json');
+    // Both are same-origin public files. Do not initialize Firebase until both
+    // have been checked, but do not make one download wait for the other.
+    const [release,config] = await Promise.all([
+      readHostingJson(fetcher, '/dateline-release.json'),
+      readHostingJson(fetcher, '/__/firebase/init.json'),
+    ]);
     if (release?.enabled !== true || !/^[a-z][a-z0-9-]{4,29}$/.test(release.firebaseProject ?? '')) return null;
-    const config = await readHostingJson(fetcher, '/__/firebase/init.json');
     if (config?.projectId !== release.firebaseProject ||
         !['apiKey','authDomain','appId','storageBucket'].every(key => typeof config[key] === 'string' && config[key].length > 0)) return null;
     return config;

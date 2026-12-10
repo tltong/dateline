@@ -1,4 +1,3 @@
-import {renderSafetyDashboard,handleSafetyAction,safetyActions} from './features/safety/share_my_date/owner.js';
 import {prepareProfilePhoto} from './features/accounts/profile_management/components/photo_upload.js';
 import {attachPhotoVerification} from './features/accounts/photo_verification/verification_ui.js';
 import {attachProfilePhotos,collectProfilePhotos,profileBadge} from './features/accounts/profile_management/components/photos.js';
@@ -82,14 +81,18 @@ function timezoneMoment(local,zone){
 }
 const venueUi={root,status,call,btn,E,rid};
 function rowDates(rows,a){return rows.map(d=>card(d,a)).join('')||'<p class="empty">No dates to show.</p>';}
+let safetyModule;
+async function loadSafetyModule(){
+ return safetyModule??=await import('./features/safety/share_my_date/owner.js');
+}
 const renderers={profile:renderProfile,deleteConfirm:renderDeletion,discover:renderDiscovery,datePreview:renderDatePreview,
- safetyDashboard:renderSafetyDashboard,mine:renderMyDates,newDate:renderNewDate,editDate:renderEditDate,dateDetail:renderDateDetails,guestProfile:renderGuestProfile,
+ safetyDashboard:async args=>(await loadSafetyModule()).renderSafetyDashboard(args),mine:renderMyDates,newDate:renderNewDate,editDate:renderEditDate,dateDetail:renderDateDetails,guestProfile:renderGuestProfile,
  applications:renderInteractions,invites:renderInteractions,chat:renderChat,wallet:renderWallet,inbox:renderInbox,
  blockConfirm:renderBlock,admin:renderAdmin};
 let releaseProfilePhotos=()=>{};
 async function render(){
  releaseProfilePhotos();releaseProfilePhotos=()=>{};
- const seq=++version;status.textContent='';setNav();
+ const seq=++version, renderUser=user;status.textContent='';setNav();
  if(!user){
   if(view!=='login'){rememberDestination();replace('login');return;}
   const login=document.querySelector('#sign-in-form');
@@ -102,13 +105,23 @@ async function render(){
   if(['editDate','guestProfile','chat'].includes(view)&&!ctx.date){
    ctx.date=await call('getMyRelatedDate',{dateId:ctx.dateId});
   }
-  const current=()=>seq===version;
+  const current=()=>seq===version&&user===renderUser;
   const renderer=renderers[view];
   if(!renderer){replace('discover');return;}
-  const html=await renderer({view,ctx,state,user,filter,call,current,useEmulators,
-    ui:{E,form,fields,inpt,select,btn,tag,fmt,rowDates,actionForm,T,PAY,OPEN,PRE}});
+  const ui={E,form,fields,inpt,select,btn,tag,fmt,rowDates,actionForm,T,PAY,OPEN,PRE};
+  const html=await renderer({view,ctx,state,user,filter,call,current,useEmulators,ui});
   if(!current())return;
-  show(html);loadThumbs();attachVenuePicker(venueUi);const releasePhotos=attachProfilePhotos(root,call);
+  show(html);
+  const shareTarget=view==='dateDetail'?root.querySelector('[data-date-sharing]'):null;
+  if(shareTarget){
+   const stillVisible=()=>current()&&shareTarget.isConnected;
+   loadSafetyModule().then(module=>{
+    if(stillVisible())return module.loadDateSharing(shareTarget,{call,ui,current:stillVisible});
+   }).catch(()=>{
+    if(stillVisible()&&shareTarget.dataset.dateState==='confirmed')shareTarget.textContent='Share My Date is temporarily unavailable.';
+   });
+  }
+  loadThumbs();attachVenuePicker(venueUi);const releasePhotos=attachProfilePhotos(root,call);
   const releaseVerification=view==='profile'?attachPhotoVerification(root,{state,call,onVerified:async()=>{
     try{
       if(ctx.editProfile||!state.complete){
@@ -132,7 +145,7 @@ function actionForm(title,action,guest=''){
 async function refresh(){state=await call('getMyOnboarding');}
 async function click(b){
  const a=b.dataset.action;
- if(safetyActions.has(a))return handleSafetyAction(a,b,{call,render,status});
+ if(safetyModule?.safetyActions.has(a))return safetyModule.handleSafetyAction(a,b,{call,render,status});
  if(['discover','mine','applications','invites','wallet','profile','admin','inbox','newDate'].includes(a))return screen(a);
  if(a==='out'){signedOut=true;restoreDestination();return client.out();}
  if(a==='google')return client.google();

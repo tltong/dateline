@@ -19,6 +19,17 @@ export function shareControls(ui,item){
    btn('createSafetyLink','Create share link',idAttr(E,item.dateId)))+
  (item.hasLink&&!item.token?'<p>Link expired.</p>':'')+'</section>';
 }
+export async function loadDateSharing(target,{call,ui,current}){
+ const {dateSharing:dateId,dateState}=target.dataset;
+ try{
+  const item=await shareOperation(call,'status',{dateId});
+  if(current())target.innerHTML=shareControls(ui,item);
+ }catch(e){
+  if(current()&&dateState==='confirmed'&&e.code!=='functions/not-found'&&e.code!=='not-found'){
+   target.textContent='Share My Date is temporarily unavailable.';
+  }
+ }
+}
 export async function renderSafetyDashboard({ctx,state,call,current,ui}){
  const {btn,E,fmt}=ui;
  let html='<h1>Date dashboard</h1>';

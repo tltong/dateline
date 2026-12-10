@@ -16,7 +16,7 @@ function simulate(gate,settings) {
 test('hosted app is disabled without a release file',async()=>{
   const s=simulate(null,config);
   assert.equal(await getHostedFirebaseConfig(s.fetcher),null);
-  assert.deepEqual(s.calls,['/dateline-release.json']);
+  assert.deepEqual(s.calls,['/dateline-release.json','/__/firebase/init.json']);
 });
 test('reads Hosting configuration for the approved Firebase project',async()=>{
   const s=simulate(approved,config);
@@ -28,21 +28,18 @@ test('rejects mismatched projects and a missing bucket',async()=>{
   assert.equal(await getHostedFirebaseConfig(simulate(approved,{...config,storageBucket:''}).fetcher),null);
 });
 
-test('slow responses do not share a five-second deadline',async(t)=>{
+test('slow configuration requests start together and keep independent deadlines',async(t)=>{
   t.mock.timers.enable({apis:['setTimeout']});
   const signals=[];
   const load = getHostedFirebaseConfig((url,{signal,cache})=>new Promise((resolve,reject)=>{
     assert.equal(cache,'no-store');
     signals.push(signal);
     signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
-    setTimeout(()=>resolve({ok:true,json:async()=>url==='/dateline-release.json'?approved:config}),4000);
+    setTimeout(()=>resolve({ok:true,json:async()=>url==='/dateline-release.json'?approved:config}),8000);
   }));
-  t.mock.timers.tick(4000);
-  // Let the first JSON body resolve and the second request start.
-  await new Promise(resolve=>setImmediate(resolve));
   assert.equal(signals.length,2);
   assert.notEqual(signals[0],signals[1]);
-  t.mock.timers.tick(4000);
+  t.mock.timers.tick(8000);
   assert.deepEqual(await load,config);
 });
 
