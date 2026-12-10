@@ -4,6 +4,7 @@ export const pages=Object.freeze({
   "deleteConfirm": "/features/accounts/profile_management/pages/delete-account/delete-account.html",
   "discover": "/features/dating/date_discovery/pages/discover/discover.html",
   "datePreview": "/features/dating/date_discovery/pages/date-preview/date-preview.html",
+  "safetyDashboard": "/features/safety/share_my_date/pages/dashboard/dashboard.html",
   "mine": "/features/dating/date_objects/pages/my-dates/my-dates.html",
   "newDate": "/features/dating/date_objects/pages/create-date/create-date.html",
   "editDate": "/features/dating/date_objects/pages/edit-date/edit-date.html",

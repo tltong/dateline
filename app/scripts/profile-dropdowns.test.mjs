@@ -25,7 +25,7 @@ test('location suggestion needs an explicit choice and does not save the form',a
  const {handleProfileLocation}=await import('../public/features/accounts/profile_management/profile_management_module.js');
  const status={},apply={},button={},f={id:'profile',isConnected:true,elements:{country:{value:'SG'},city:{value:'Singapore'}},querySelector:s=>s.startsWith('#')?status:apply};
  button.closest=apply.closest=()=>f;
- const geolocation={getCurrentPosition:ok=>ok({coords:{latitude:3.139045,longitude:101.686854}})};
+ const geolocation={getCurrentPosition:ok=>ok({coords:{latitude:3.139045,longitude:101.686854,accuracy:10}})};
  await handleProfileLocation(button,async(n,d)=>{
   assert.equal(n,'suggestProfileLocation');
   assert.deepEqual(d,{latitude:3.139,longitude:101.687});
