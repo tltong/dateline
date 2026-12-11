@@ -16,4 +16,4 @@ await build({
 });
 const {writeFile}=await import('node:fs/promises');
 await writeFile(path('../public/utils/video/dist/NOTICE.txt'),
-  'Dateline uses Mediabunny 1.66.7 under MPL-2.0. Package source: https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.7.tgz\n');
+  'Dateline uses Mediabunny 1.66.7 under MPL-2.0. Package source: https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.7.tgz\nAAC encoder package and notices: https://registry.npmjs.org/@mediabunny/aac-encoder/-/aac-encoder-1.66.7.tgz\n');

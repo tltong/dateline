@@ -1,4 +1,7 @@
-import {MP4,QTFF,WEBM,MATROSKA,BlobSource,Input,BufferTarget,Output,Mp4OutputFormat,Conversion} from 'mediabunny';
+import {MP4,QTFF,WEBM,MATROSKA,BlobSource,Input,BufferTarget,Output,Mp4OutputFormat,Conversion,canEncodeAudio} from 'mediabunny';
+import {registerAacEncoder} from '@mediabunny/aac-encoder';
+let aacChecked;
+function ensureAac(){return aacChecked??=canEncodeAudio('aac').then(supported=>{if(!supported)registerAacEncoder();});}
 export const MAX_BYTES=5_000_000, MAX_SECONDS=15;
 const fail=()=>new Error('This browser couldn’t prepare this clip. Try a smaller MP4 or skip the video.');
 function open(file){return new Input({formats:[MP4,QTFF,WEBM,MATROSKA],source:new BlobSource(file)});}
@@ -37,6 +40,7 @@ export async function prepareClip(file,selectedStart=0,progress=()=>{},signal){
   const input=open(file);
   try{
     const {duration,track}=await inspect(input), hasAudio=!!await input.getPrimaryAudioTrack();
+    if(hasAudio)await ensureAac();
     const cut=duration>MAX_SECONDS;
     const start=cut?Math.max(0,Math.min(Number(selectedStart)||0,duration-MAX_SECONDS)):0;
     const [w,h]=await Promise.all([track.getDisplayWidth(),track.getDisplayHeight()]);
@@ -51,9 +55,9 @@ export async function prepareClip(file,selectedStart=0,progress=()=>{},signal){
         const output=new Output({format:new Mp4OutputFormat({fastStart:'in-memory'}),target:new BufferTarget()});
         const recode=cut||file.size>MAX_BYTES||scale<1;
         conversion=await Conversion.init({input,output,tracks:'primary',tags:{},showWarnings:false,
-          ...(recode?{copy:false}:{}),
+          copy:{boundaryPolicy:'shrink',boundaryTolerance:.05},
           ...(cut?{trim:{start,end:start+14.9}}:{}),
-          video:{codec:'avc',bitrate,...(recode?{width:even(w*scale),height:even(h*scale),fit:"contain",frameRate:30,allowTransformationMetadata:false}:{})},
+          video:{codec:'avc',bitrate,...(recode?{forceTranscode:true,width:even(w*scale),height:even(h*scale),fit:"contain",frameRate:30,allowTransformationMetadata:false}:{})},
           audio:{codec:'aac',bitrate:96_000}});
         if(!conversion.isValid||conversion.discardedTracks.some(({track:t})=>t===track||(hasAudio&&t.type==='audio')))continue;
         conversion.onProgress=progress;

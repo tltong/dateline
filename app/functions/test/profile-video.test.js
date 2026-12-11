@@ -66,3 +66,9 @@ test('large upload exception applies only to video save; enforces real bytes and
  assert.equal(h.writes(),0);
  await assert.rejects(validateVideo(Buffer.alloc(64)),{code:'invalid-argument'});
 });
+
+test('prepared media larger than the ordinary gateway budget reaches video storage',async()=>{
+ const h=setup();const sample=Buffer.alloc(90_000,11).toString('base64');
+ assert.equal((await h.call('owner','save',{video:sample,poster:'YQ=='})).hasVideo,true);
+ assert.equal((await h.call('owner','read',{asset:'clip'})).data,sample);
+});

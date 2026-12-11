@@ -12,3 +12,4 @@ Firestore keeps an active asset pointer and tracks pending cleanup. The old clip
 Before enabling the UI, verify bucket permissions and release the source for the existing functions datelineApi, advanceDateLifecycle, and deleteMyAccount through the keyless workflow. The one-time setup script grants the existing app runtime object operations only under profile-videos/ on the Dateline bucket. Do not make the bucket public, change Storage Rules, or create permanent credentials. After backend verification, publish Hosting. Confirm anonymous callables fail and run sandbox/emulator authorization checks; real Android and iPhone codec support varies.
 
 The browser bundle includes unmodified Mediabunny 1.66.7 (MPL-2.0). Complete package source is at https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.7.tgz.
+The optional AAC encoder (MPL-2.0, with separate codec notices) is unmodified: https://registry.npmjs.org/@mediabunny/aac-encoder/-/aac-encoder-1.66.7.tgz .
