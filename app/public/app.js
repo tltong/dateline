@@ -136,7 +136,12 @@ async function render(){
       }else{await refresh();await render();}
     }catch{status.textContent='Verification saved. Reload to see your badge.';}
   }}):()=>{};
-  releaseProfilePhotos=()=>{releaseVerification();releasePhotos();};
+  let releaseVideo=()=>{};
+  const video=root.querySelector('[data-profile-video]');
+  if(video)import('./features/accounts/profile_management/components/profile_video_ui.js').then(module=>{
+   if(current()&&video.isConnected)releaseVideo=module.attachProfileVideo(video,call);
+  }).catch(()=>{if(current()&&video.isConnected)video.querySelector('[data-video-status]').textContent='Profile video is unavailable.';});
+  releaseProfilePhotos=()=>{releaseVerification();releasePhotos();releaseVideo();};
  }catch(e){if(seq===version){root.innerHTML='<p class="empty">'+E(e.message)+'</p>';}}
 }
 function actionForm(title,action,guest=''){

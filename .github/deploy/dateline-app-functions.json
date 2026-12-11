@@ -1,9 +1,11 @@
 {
-  "mode": "release",
+  "mode": "verify",
   "functions": [
-    "datelineApi",
+    "getMyOnboarding",
+    "getMyPaymentStatus",
+    "stripeWebhook",
     "advanceDateLifecycle",
-    "deleteMyAccount"
+    "datelineApi"
   ],
-  "request": "Release the approved profile video gateway, cleanup, and account deletion changes"
+  "request": "Default to verification; a release requires an explicit request on main"
 }
