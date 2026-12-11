@@ -5,15 +5,17 @@ const {getStorage}=require('firebase-admin/storage');
 const {getAuth}=require('firebase-admin/auth');
 const {firestoreStore}=require('./firestore');
 const {createMedia}=require('./media');
+const {createVideoMedia}=require('../video/profile_video_media');
 function createFirebaseServices(){
   const app=initializeApp(),storage=getStorage(app);
-  const media=createMedia({
+  const bucket={
     file:path=>storage.bucket(process.env.MEDIA_BUCKET||
       (process.env.FUNCTIONS_EMULATOR==='true'?(process.env.GCLOUD_PROJECT||'demo-instadate2')+'.appspot.com':undefined)).file(path)
-  });
+  };
   return {
     store:firestoreStore(getFirestore(app),FieldPath),
-    media,
+    media:createMedia(bucket),
+    videoMedia:createVideoMedia(bucket),
     auth:{delete:uid=>getAuth(app).deleteUser(uid)}
   };
 }

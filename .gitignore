@@ -83,3 +83,6 @@ functions/.secret.local
 
 # Generated browser camera bundle
 /app/public/utils/camera/dist/
+
+# Generated profile video browser codec utility
+/app/public/utils/video/dist/

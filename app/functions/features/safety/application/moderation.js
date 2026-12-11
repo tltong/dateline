@@ -1,4 +1,5 @@
 'use strict';
+const {detach}=require('../../accounts/profile_management/profile_video');
 const {verificationPath}=require('../../accounts/photo_verification/verification_records');
 const {id,str,optional,need}=require('../../../shared/errors');
 const A=require('../../accounts/onboarding/onboarding_module');
@@ -6,7 +7,7 @@ const P=require('../../dating/date_objects/date_objects_module');
 const {block}=require('../infrastructure/block_repository');
 const {messages,authorize}=require('../../chat/chat_module');
 const {wallet}=require('../../payments/token_wallet/token_wallet_module');
-function feature(store,life,authService,clock) {
+function feature(store,life,authService,clock,eraseVideo=async()=>{}) {
  async function* paginate(path){
     let cursor=null;
     do{
@@ -107,11 +108,14 @@ function feature(store,life,authService,clock) {
    async previewDeleteAccount(u){return {dates:await impact(u),tokenBalance:(await store.get(wallet(u)))?.balance??0};},
    async deleteMyAccount(u,{confirmed},actor){
      need(confirmed===true&&Number.isFinite(actor.authAt)&&Math.abs(clock()-actor.authAt)<5*60000,'failed-precondition','Sign in again before deleting your account.');
-     await store.atomic(async t=>{
+     const oldVideo=await store.atomic(async t=>{
        const a=await t.get(A.accounts(u));need(a,'not-found','Account not found.');
        if(a.status!=='deleted')t.set(A.accounts(u),{...a,status:'deleting',updatedAt:clock()});
        t.del(A.profiles(u));t.del(A.drafts(u));t.del(verificationPath(u));
+       t.del('profileVideoUploadLimits/'+id(u));
+       return detach(t,u,clock());
      });
+     await eraseVideo(oldVideo);
      await invalidate(u,'account_deletion');
      await store.atomic(async t=>{
        const w=await t.get(wallet(u));

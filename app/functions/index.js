@@ -7,10 +7,12 @@ const logger=require('firebase-functions/logger');
 const {AppError,need}=require('./shared/errors');
 const {createFirebaseServices}=require('./utils/firebase/firebase_module');
 const accounts=require('./features/accounts/onboarding/onboarding_module');
-const {store,media,auth}=createFirebaseServices(),clock=Date.now;
+const {store,media,videoMedia,auth}=createFirebaseServices(),clock=Date.now;
 const life=require('./features/dating/date_lifecycle/date_lifecycle_module').feature(store,clock);
 const places=require('./features/dating/venues/venues_module').feature(store,clock);
 const shareModule=require('./features/safety/share_my_date/share_my_date_module');
+const profileVideo=require('./features/accounts/profile_management/profile_video').feature({store,media:videoMedia,clock,
+  logFailure:e=>logger.error('Profile video cleanup failed',{errorType:e?.name??'unknown',code:e?.code??null})});
 const shareDate=shareModule.feature({store,media,places,clock});
 const shareRecipient=shareModule.recipientEndpoint(shareDate);
 const discovery=require('./features/dating/date_discovery/date_discovery_module').feature(store,clock);
@@ -48,7 +50,7 @@ const endpoints={
   startTokenPurchase:stripeTest.startTokenPurchase,getMyPaymentStatus:stripeTest.getMyPaymentStatus,
   ...require('./features/chat/chat_module').feature(store,media,clock),
   ...require('./features/notifications/notifications_module').feature(store,clock),
-  ...require('./features/safety/safety_module').feature(store,life,auth,clock),
+  ...require('./features/safety/safety_module').feature(store,life,auth,clock,profileVideo.erase),
   searchVenues:places.searchVenues,getVenueDetails:places.getVenueDetails,
   applyForDate:life.applyForDate,inviteToDate:life.inviteToDate,declineInvitation:life.declineInvitation,
   acceptApplicant:life.acceptApplicant,declineAcceptance:life.declineAcceptance,confirmDate:life.confirmDate,
@@ -98,6 +100,8 @@ exports.advanceDateLifecycle=onSchedule({schedule:'every 1 minutes',region:'asia
  const scheduled=new Date(event.scheduleTime??clock()).getUTCMinutes();
  if(scheduled%15===0)try{await shareDate.removeExpiredPins();}
  catch(e){logger.error('Shared date cleanup failed',{errorType:e?.name??'unknown'});}
+ if(scheduled%15===0)try{await profileVideo.cleanup();}
+ catch(e){logger.error('Profile video cleanup pass failed',{errorType:e?.name??'unknown'});}
  return result;
 });
 
@@ -116,7 +120,7 @@ exports.provisioningSmoke=onCall({region:'asia-southeast1',maxInstances:1},r=>{
 // Future first-party operations use an explicit signed-in gateway. Existing
 // Firebase callable names and their authorization checks are unchanged.
 const datelineGateway=require('./features/platform/api_gateway/api_gateway_module').gateway(
-  uid=>store.get(accounts.accounts(uid)),shareModule.ownerOperations(shareDate));
+  uid=>store.get(accounts.accounts(uid)),{...shareModule.ownerOperations(shareDate),...profileVideo.operations});
 exports.datelineApi=onCall({region:'asia-southeast1',invoker:'public',maxInstances:4,timeoutSeconds:30},async request=>{
   try{return await datelineGateway(request);}
   catch(e){
