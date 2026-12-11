@@ -21,10 +21,10 @@ async function validateVideo(data){
   try{
     const path=join(dir,'clip.mp4');
     await writeFile(path,data);
-    const ffprobe=require('@ffprobe-installer/ffprobe').path;
+    const ffprobe=join(__dirname,'ffprobe');
     let probe;
     try{
-      const out=await run(ffprobe,['-v','error','-protocol_whitelist','file','-f','mov','-show_streams','-show_format','-show_packets',
+      const out=await run(ffprobe,['-v','error','-protocol_whitelist','file','-f','mov','-enable_drefs','0','-use_absolute_path','0','-show_streams','-show_format','-show_packets',
         '-show_entries','format=duration:stream=index,codec_type,codec_name,width,height,duration:stream_disposition=attached_pic:packet=stream_index,pts_time,duration_time','-of','json',path],
         {timeout:4000,maxBuffer:768*1024});
       if(out.stderr.trim())throw Error('Corrupt video');

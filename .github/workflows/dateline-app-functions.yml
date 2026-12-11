@@ -39,6 +39,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - run: bash scripts/build-dateline-video-probe.sh
       - uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: projects/133153428389/locations/global/workloadIdentityPools/dateline-app-actions/providers/github-main
