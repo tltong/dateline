@@ -3,6 +3,7 @@
 import concurrent.futures as futures
 import io
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -71,7 +72,7 @@ def manifest(path):
         raise ReleaseError('A short release reason is required.')
     return obj
 
-def zip_source():
+def zip_source(*, require_probe=False):
     paths = subprocess.check_output(['git','ls-files','-z','--','app/functions'], cwd=ROOT).decode().split('\0')
     data = io.BytesIO()
     names = set()
@@ -85,6 +86,12 @@ def zip_source():
                 raise ReleaseError(f'Unexpected source file: {rel}')
             zipped.write(src, rel.as_posix())
             names.add(rel.as_posix())
+        if require_probe:
+            rel = 'utils/video/ffprobe'
+            probe = ROOT / 'app/functions' / rel
+            if probe.is_symlink() or not probe.is_file() or not os.access(probe, os.X_OK):
+                raise ReleaseError('Build the Dateline video probe before archiving.')
+            zipped.write(probe, rel)
     if not {'index.js','package.json','package-lock.json'}.issubset(names):
         raise ReleaseError('Missing Functions package in deployment archive.')
     return data.getvalue()
@@ -187,7 +194,7 @@ def run(argv):
     if m['mode']=='verify':
         print('Keyless CI can read and update the requested app functions. No Functions were deployed.')
         return
-    source=put_source(token,zip_source())
+    source=put_source(token,zip_source(require_probe=True))
     # Limit parallel builds. Preserve an accurate partial result if a build fails.
     with futures.ThreadPoolExecutor(max_workers=3) as pool:
         running=[pool.submit(release_one,token,f,source) for f in deployed]

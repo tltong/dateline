@@ -1,9 +1,9 @@
 name: Dateline app tests
 on:
   push:
-    paths: ['app/**', '.github/workflows/dateline-app-tests.yml']
+    paths: ['app/**', 'scripts/build-dateline-video-probe.sh', '.github/workflows/dateline-app-tests.yml']
   pull_request:
-    paths: ['app/**', '.github/workflows/dateline-app-tests.yml']
+    paths: ['app/**', 'scripts/build-dateline-video-probe.sh', '.github/workflows/dateline-app-tests.yml']
 permissions:
   contents: read
 defaults:
@@ -24,6 +24,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - run: bash ../scripts/build-dateline-video-probe.sh
       - run: npm ci --prefix functions
       - run: npm test --prefix functions
       - run: node --test scripts/*.test.mjs
