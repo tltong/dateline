@@ -1,11 +1,9 @@
 {
-  "mode": "verify",
+  "mode": "release",
   "functions": [
-    "getMyOnboarding",
-    "getMyPaymentStatus",
-    "stripeWebhook",
-    "advanceDateLifecycle",
-    "datelineApi"
+    "datelineApi",
+    "blockUser",
+    "deleteMyAccount"
   ],
-  "request": "Default to verification; a release requires an explicit request on main"
+  "request": "Deploy private Favorites and blocking integration before enabling the dashboard UI"
 }

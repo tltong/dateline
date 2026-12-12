@@ -1,5 +1,6 @@
 'use strict';
 const {detach}=require('../../accounts/profile_management/profile_video');
+const {favoritePath,clearFavorites}=require('../../accounts/profile_management/profile_connections');
 const {verificationPath}=require('../../accounts/photo_verification/verification_records');
 const {id,str,optional,need}=require('../../../shared/errors');
 const A=require('../../accounts/onboarding/onboarding_module');
@@ -41,11 +42,12 @@ function feature(store,life,authService,clock,eraseVideo=async()=>{}) {
      await store.atomic(async t=>{
        need(await t.get(A.accounts(v)),'not-found','User unavailable.');
        if(!await t.get(block(u,v)))t.set(block(u,v),{at:clock(),cleanupPending:true});
+       t.del(favoritePath(u,v));
      });
      // Filter every candidate inside the transactional lifecycle operation as well.
      for await(const row of paginate(P.hostDates(u)))await life.blockDate(row.id,u,v);
      for await(const row of paginate(P.related(u)))await life.blockDate(row.id,u,v);
-     await store.atomic(t=>t.set(block(u,v),{at:clock(),cleanupPending:false}));
+     await store.atomic(async t=>{const entry=await t.get(block(u,v));if(entry)t.set(block(u,v),{...entry,cleanupPending:false});});
      return {ok:true};
    },
    async unblockUser(u,{targetUid}){
@@ -116,6 +118,7 @@ function feature(store,life,authService,clock,eraseVideo=async()=>{}) {
        return detach(t,u,clock());
      });
      await eraseVideo(oldVideo);
+     await clearFavorites(store,u);
      await invalidate(u,'account_deletion');
      await store.atomic(async t=>{
        const w=await t.get(wallet(u));
