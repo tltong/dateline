@@ -75,6 +75,22 @@ const view=(token,operation='details',options={})=>call(null,'getVenueDetails',{
 const start=Math.floor((Date.now()+4*3600000)/60000)*60000;
 const d=(await call(host,'createDate',{requestId:crypto.randomUUID(),date:{startsAt:start,localTime:new Date(start+8*3600000).toISOString().slice(0,16),timeZone:'Asia/Kuala_Lumpur',
  placeId:'demo-kuala-lumpur-cafe',country:'MY',city:'Kuala Lumpur',area:'Bukit Bintang',locationNote:'Use the side entrance.',dateType:'Meal',whoPays:'Split',openTo:'Both',prestige:'$'}})).dateId;
+if(!direct){
+ const c=(u,operation,payload={})=>call(u,'datelineApi',{version:1,operation:'profileConnections.'+operation,payload}).then(r=>r.result);
+ const hostId={targetUid:host.localId};
+ await assert.rejects(c(null,'listFavorites'),{status:'UNAUTHENTICATED'});
+ await c(guest,'setFavorite',{dateId:d,favorite:true});
+ assert.equal((await c(guest,'listFavorites')).items[0].displayName,'Host');
+ assert.equal((await c(guest,'favoritePhoto',{...hostId,index:0})).type,'image/png');
+ await call(guest,'blockUser',{...hostId,confirmed:true});
+ assert.deepEqual((await c(guest,'listFavorites')).items,[]);
+ assert.equal((await c(guest,'listBlocked')).items[0].displayName,'Host');
+ await assert.rejects(c(guest,'getFavorite',hostId),{status:'NOT_FOUND'});
+ await call(guest,'unblockUser',hostId);
+ assert.deepEqual((await c(guest,'listFavorites')).items,[]);
+ assert.deepEqual((await c(guest,'listBlocked')).items,[]);
+ console.log('Favorites and Blocking: private save, photo, removal on block and unblock verified.');
+}
 const visible=(await call(guest,'listDiscoverableDates',{city:'Kuala Lumpur',country:'MY'})).dates.find(x=>x.dateId===d);
 assert.ok(visible);assert.equal(visible.placeId,undefined);
 const directListing=await call(guest,'getDiscoverableDate',{dateId:d});
