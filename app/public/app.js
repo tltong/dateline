@@ -1,3 +1,4 @@
+import {connectionCall,connectionContext,loadConnectionActions,renderConnections,renderConnectionProfile} from './features/accounts/profile_management/profile_connections_module.js';
 import {prepareProfilePhoto} from './features/accounts/profile_management/components/photo_upload.js';
 import {attachPhotoVerification} from './features/accounts/photo_verification/verification_ui.js';
 import {attachProfilePhotos,collectProfilePhotos,profileBadge} from './features/accounts/profile_management/components/photos.js';
@@ -18,6 +19,18 @@ const E=esc;
 const T=['Drinks','Meal','Active','Movie / Show','Cultural','Getaway','Extra special','Other'], PAY=['Host pays','Guest pays','Split'], OPEN=['Men','Women','Both'], PRE=['$','$$','$$$'];
 let client,user,state,admin=false,version=0,rendering=false,signedOut=false;
 let {view,ctx}=readRoute(location.href);
+const historyNavigation=performance.getEntriesByType('navigation')[0]?.type;
+if(view==='discover'&&historyNavigation==='back_forward'&&history.state?.discovery?.url===location.href)
+ ctx.restoreDiscovery=history.state.discovery;
+function rememberDiscovery(){
+ if(view==='discover')history.replaceState({...history.state,discovery:{url:location.href,scroll:scrollY,pages:ctx.pageCount??1}},'');
+}
+addEventListener('pagehide',rememberDiscovery);
+addEventListener('pageshow',e=>{
+ if(!e.persisted||!user||!['discover','hostProfile','favoriteProfile','guestProfile','datePreview','favorites','blockedContacts'].includes(view))return;
+ if(view==='discover'&&history.state?.discovery?.url===location.href)ctx.restoreDiscovery=history.state.discovery;
+ render();
+});
 let filter={country:'MY',city:'Kuala Lumpur',...ctx.filters};
 const call=(n,d)=>client.call(n,d), rid=()=>crypto.randomUUID();
 const btn=(a,label,extra='')=>'<button type="button" data-action="'+E(a)+'" '+extra+'>'+E(label)+'</button>';
@@ -30,11 +43,15 @@ const fmt=(ms,z)=>new Date(ms).toLocaleString(undefined,{timeZone:z||'Asia/Kuala
 const thumb=(d,i=0)=>'<img class="thumb" alt="" data-date-photo="'+E(d)+'" data-index="'+i+'">';
 const tag=t=>t?'<span class="tag">'+E(t)+'</span>':'';
 const card=(d,action)=>{
- return '<article class="card">'+(d.host?.photo?thumb(d.dateId)+(d.host.mainPhotoVerified?tag('Photo verified'):''):'')+'<h3>'+E(d.customDateType||d.dateType)+'</h3><p>'+E(fmt(d.startsAt,d.timeZone))+(d.area?' · '+E(d.area)+(d.city?', '+E(d.city):''):'')+'</p><p>'+E(d.host?.displayName||'')+' '+profileBadge(d.host?.profileVerified)+tag(d.whoPays)+tag(d.prestige)+tag(d.openTo)+tag(d.status||d.state)+'</p>'+(d.comment?'<p>'+E(d.comment)+'</p>':'')+btn(action,'Open date','data-id="'+E(d.dateId)+'"')+'</article>';
+ const profileUrl=action==='datePreview'?E(pageHref('hostProfile',{dateId:d.dateId})):null;
+ const portrait=d.host?.photo?thumb(d.dateId):'';
+ const picture=portrait?(profileUrl?'<a href="'+profileUrl+'" aria-label="View profile of '+E(d.host.displayName)+'">'+portrait+'</a>':portrait)+(d.host.mainPhotoVerified?tag('Photo verified'):''):'';
+ const name=profileUrl?'<a href="'+profileUrl+'">'+E(d.host?.displayName||'View host profile')+'</a>':E(d.host?.displayName||'');
+ return '<article class="card">'+picture+'<h3>'+E(d.customDateType||d.dateType)+'</h3><p>'+E(fmt(d.startsAt,d.timeZone))+(d.area?' · '+E(d.area)+(d.city?', '+E(d.city):''):'')+'</p><p>'+name+' '+profileBadge(d.host?.profileVerified)+tag(d.whoPays)+tag(d.prestige)+tag(d.openTo)+tag(d.status||d.state)+'</p>'+(d.comment?'<p>'+E(d.comment)+'</p>':'')+btn(action,'Open date','data-id="'+E(d.dateId)+'"')+'</article>';
 };
 function setNav(){
  if(!user){nav.replaceChildren();return;}
- const links=[['discover','Discovery'],['safetyDashboard','Date Dashboard'],['mine','My Dates'],['applications','Applications'],['invites','Invitations'],['wallet','Wallet'],['inbox','Inbox'],['profile','Profile'],['out','Sign out']];
+ const links=[['discover','Discovery'],['safetyDashboard','Date Dashboard'],['favorites','Favorites'],['blockedContacts','Blocked contacts'],['mine','My Dates'],['applications','Applications'],['invites','Invitations'],['wallet','Wallet'],['inbox','Inbox'],['profile','Profile'],['out','Sign out']];
  if(admin)links.splice(-1,0,['admin','Admin']);
  nav.innerHTML=links.map(([a,b])=>a==='out'?btn(a,b):'<a data-page="'+E(a)+'" href="'+E(pageHref(a))+'"'+(view===a?' aria-current="page"':'')+'>'+E(b)+'</a>').join('');
  if(state?.eligible)call('countUnreadNotifications').then(r=>{const x=nav.querySelector('[data-page="inbox"]');if(x)x.textContent='Inbox'+(r.count?' ('+(r.count>100?'100+':r.count)+')':'');}).catch(()=>{});
@@ -85,7 +102,7 @@ let safetyModule;
 async function loadSafetyModule(){
  return safetyModule??=await import('./features/safety/share_my_date/owner.js');
 }
-const renderers={profile:renderProfile,deleteConfirm:renderDeletion,discover:renderDiscovery,datePreview:renderDatePreview,
+const renderers={favorites:renderConnections,blockedContacts:renderConnections,hostProfile:renderConnectionProfile,favoriteProfile:renderConnectionProfile,profile:renderProfile,deleteConfirm:renderDeletion,discover:renderDiscovery,datePreview:renderDatePreview,
  safetyDashboard:async args=>(await loadSafetyModule()).renderSafetyDashboard(args),mine:renderMyDates,newDate:renderNewDate,editDate:renderEditDate,dateDetail:renderDateDetails,guestProfile:renderGuestProfile,
  applications:renderInteractions,invites:renderInteractions,chat:renderChat,wallet:renderWallet,inbox:renderInbox,
  blockConfirm:renderBlock,admin:renderAdmin};
@@ -112,6 +129,13 @@ async function render(){
   const html=await renderer({view,ctx,state,user,filter,call,current,useEmulators,ui});
   if(!current())return;
   show(html);
+  if(ctx.restoreDiscovery){
+   const {scroll}=ctx.restoreDiscovery;delete ctx.restoreDiscovery;
+   requestAnimationFrame(()=>{if(current())window.scrollTo(0,scroll);});
+  }
+  for(const node of root.querySelectorAll('[data-profile-connections]')){
+   loadConnectionActions(node,{call,ui,current:()=>current()&&node.isConnected});
+  }
   const shareTarget=view==='dateDetail'?root.querySelector('[data-date-sharing]'):null;
   if(shareTarget){
    const stillVisible=()=>current()&&shareTarget.isConnected;
@@ -182,8 +206,30 @@ async function click(b){
  if(a==='tick'){await call('tickDemoDates');return render();}
  if(a==='markAll'){await call('markAllNotificationsRead');return render();}
  if(a==='notice'){await call('markNotificationRead',{notificationId:b.dataset.id});return screen('dateDetail',{dateId:b.dataset.date});}
- if(a==='block')return screen('blockConfirm',{targetUid:b.dataset.guest});
- if(a==='confirmBlock'){await call('blockUser',{targetUid:ctx.targetUid,confirmed:true});return screen('mine');}
+ if(a==='backToProfiles')return history.back();
+ if(a==='toggleFavorite'){
+   const node=b.closest('[data-profile-connections]'),favorite=b.getAttribute('aria-pressed')!=='true';
+   if(!favorite&&!window.confirm('Remove this profile from Favorites?'))return;
+   await connectionCall(call,'setFavorite',{...connectionContext(node),favorite});
+   if(!favorite&&view==='favoriteProfile')return replace('favorites');
+   b.textContent=favorite?'Remove favorite':'Add to Favorites';
+   b.setAttribute('aria-pressed',String(favorite));return;
+ }
+ if(a==='unblockContact'){
+   if(!window.confirm('Unblock this contact? This won’t restore cancelled dates or Favorites.'))return;
+   await call('unblockUser',{targetUid:b.dataset.id,confirmed:true});return render();
+ }
+ if(a==='cancelBlock')return document.referrer&&new URL(document.referrer).origin===location.origin?history.back():screen('blockedContacts');
+ if(a==='block'){
+   const targetUid=b.dataset.guest;
+   const preview=await call('previewBlock',{targetUid});
+   const count=preview.dates.length;
+   if(!window.confirm('Block this profile? You won’t be able to contact each other.'+
+     (count?' '+count+' upcoming confirmed '+(count===1?'date will':'dates will')+' be cancelled for both of you.':'')+
+     ' They’ll be removed from your Favorites if saved.'))return;
+   await call('blockUser',{targetUid,confirmed:true});return replace('blockedContacts');
+ }
+ if(a==='confirmBlock'){await call('blockUser',{targetUid:ctx.targetUid,confirmed:true});return replace('blockedContacts');}
  if(a==='deletePreview')return screen('deleteConfirm');
  if(a==='confirmDelete'){await call('deleteMyAccount',{confirmed:true});signedOut=true;return client.out();}
  if(a==='moderate'){await call('moderateReport',{reportId:b.dataset.id,action:b.dataset.kind});return render();}
@@ -192,7 +238,7 @@ async function click(b){
     if(reason?.trim()){await call('reportAbuse',{kind:a==='reportDate'?'date':'profile',dateId:ctx.date.dateId,guestId:ctx.guestId,reason:reason.slice(0,80),requestId:rid()});status.textContent='Report submitted privately.';}return;
  }
  if(a==='more'){
-   const r=await call('listDiscoverableDates',{...filter,after:ctx.cursor});ctx.cursor=r.next;ctx.matching.push(...r.dates);
+   const r=await call('listDiscoverableDates',{...filter,after:ctx.cursor});ctx.cursor=r.next;ctx.pageCount=(ctx.pageCount??1)+1;ctx.matching.push(...r.dates);
    const results=root.querySelector('#results');if(r.dates.length){results.querySelector('.empty')?.remove();results.insertAdjacentHTML('beforeend',r.dates.map(d=>card(d,'datePreview')).join(''));}
    root.querySelector('#more').innerHTML=r.next?btn('more','More dates'):'';loadThumbs();return;
  }

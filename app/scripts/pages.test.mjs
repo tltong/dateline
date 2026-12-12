@@ -4,8 +4,8 @@ import {readFile} from 'node:fs/promises';
 import {pages,pageHref,readRoute,safeReturnPath} from '../public/utils/navigation/routes.mjs';
 const origin='https://instadate.example';
 test('each route has one distinct physical feature HTML document',async()=>{
- assert.equal(Object.keys(pages).length,18);
- assert.equal(new Set(Object.values(pages)).size,18);
+ assert.equal(Object.keys(pages).length,22);
+ assert.equal(new Set(Object.values(pages)).size,22);
  for(const [name,path] of Object.entries(pages)){
    assert.equal(readRoute(path).view,name);
    const html=await readFile(new URL('../public'+path,import.meta.url),'utf8');
@@ -39,4 +39,10 @@ test('Wallet loads a fresh app entry and checkout module',async()=>{
  const version=html.match(/src="\/app\.js\?v=([a-z0-9-]+)"/)?.[1];
  assert.ok(version);
  assert.ok(app.includes('token_wallet_module.js?v='+version+"'"));
+});
+
+test('connection pages reconstruct safe, separate profile and date routes',()=>{
+ assert.deepEqual(readRoute(pageHref('hostProfile',{dateId:'d-1'})),{view:'hostProfile',ctx:{dateId:'d-1'}});
+ assert.deepEqual(readRoute(pageHref('favoriteProfile',{targetUid:'abc'})),{view:'favoriteProfile',ctx:{targetUid:'abc'}});
+ assert.deepEqual(readRoute(pageHref('blockedContacts',{before:'abc'})),{view:'blockedContacts',ctx:{before:'abc'}});
 });

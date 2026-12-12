@@ -16,6 +16,7 @@ const profileVideo=require('./features/accounts/profile_management/profile_video
 const shareDate=shareModule.feature({store,media,places,clock});
 const shareRecipient=shareModule.recipientEndpoint(shareDate);
 const discovery=require('./features/dating/date_discovery/date_discovery_module').feature(store,clock);
+const connections=require('./features/accounts/profile_management/profile_connections').feature({store,media,clock,discovery});
 const {createReverseGeocoder}=require('./utils/location/reverse_geocode');
 const demo=()=>process.env.FUNCTIONS_EMULATOR==='true'&&/^demo-/.test(process.env.GCLOUD_PROJECT??'');
 const stripeTestKey=defineSecret('STRIPE_TEST_SECRET_KEY');
@@ -120,7 +121,7 @@ exports.provisioningSmoke=onCall({region:'asia-southeast1',maxInstances:1},r=>{
 // Future first-party operations use an explicit signed-in gateway. Existing
 // Firebase callable names and their authorization checks are unchanged.
 const datelineGateway=require('./features/platform/api_gateway/api_gateway_module').gateway(
-  uid=>store.get(accounts.accounts(uid)),{...shareModule.ownerOperations(shareDate),...profileVideo.operations});
+  uid=>store.get(accounts.accounts(uid)),{...shareModule.ownerOperations(shareDate),...profileVideo.operations,...connections});
 exports.datelineApi=onCall({region:'asia-southeast1',invoker:'public',maxInstances:4,timeoutSeconds:30},async request=>{
   try{return await datelineGateway(request);}
   catch(e){

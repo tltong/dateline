@@ -36,6 +36,7 @@ export function attachProfilePhotos(root,call){
   if(!loads.has(img)){
    const index=Number(img.dataset.index);
    const request=img.hasAttribute('data-own-photo')?call('getMyOnboarding',{photoIndex:index}):
+    img.dataset.favoritePhoto?call('datelineApi',{version:1,operation:'profileConnections.favoritePhoto',payload:{targetUid:img.dataset.favoritePhoto,index}}).then(x=>x.result):
     call('getDateProfilePhoto',{dateId:img.dataset.datePhoto,index,...(img.dataset.guest?{guestId:img.dataset.guest}:{})});
    loads.set(img,request.then(mediaUrl).then(src=>{
     if(src&&img.isConnected&&!img.getAttribute('src')&&!img.closest('[hidden]'))img.src=src;

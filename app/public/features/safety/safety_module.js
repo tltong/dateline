@@ -3,7 +3,7 @@ export async function renderBlock({view,ctx,state,user,filter,call,current,useEm
  let html='';
 
    const p=await call('previewBlock',{targetUid:ctx.targetUid});
-   html='<h1>Block this person?</h1><p>You won’t be able to contact each other. '+p.dates.length+' confirmed date(s) will be cancelled; only the other participant gets a token back.</p>'+btn('confirmBlock','Confirm block');
+   html='<h1>Block this person?</h1><p>You won’t be able to contact each other. '+p.dates.length+' upcoming confirmed date(s) will be cancelled for both of you; only the other participant gets a token back.</p><p>If they’re in Favorites, they’ll be removed. They won’t be notified that you blocked them.</p><div class="actions">'+btn('cancelBlock','Cancel')+btn('confirmBlock','Confirm block')+'</div>';
 
  return html;
 }

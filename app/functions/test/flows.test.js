@@ -522,3 +522,41 @@ test('cancelled links remain readable and reject new check-ins; next date replac
  assert.equal((await h.get(oldLink)).status,'inProgress');
  await assert.rejects(h.execute('host','checkIn',{dateId:old,requestId:'old'}),{code:'failed-precondition'});
 });
+
+test('Favorites are private, authorized through a profile, and removed when blocking a confirmed date',async()=>{
+ const h=await setup(),d=await h.create(),context={dateId:d};
+ const {feature,favoritePath}=require('../features/accounts/profile_management/profile_connections');
+ const store=h.db,clock=h.clock;
+ const ops=feature({store,clock,discovery:h.discovery,media:{read:async()=>({type:'image/png',data:'fixture'})}});
+ const use=(uid,name,x={})=>{
+   const op=ops['profileConnections.'+name];return op.run(op.parse(x),{uid});
+ };
+ const saved={targetUid:'host'};
+ await assert.rejects(use('guest','getFavorite',saved),{code:'not-found'});
+ await assert.rejects(use('guest','setFavorite',{...saved,favorite:true}),{code:'not-found'});
+ assert.equal((await use('guest','status',context)).favorite,false);
+ await use('guest','setFavorite',{...context,favorite:true});
+ assert.equal((await use('guest','status',context)).favorite,true);
+ assert.equal((await use('guest','getFavorite',saved)).displayName,'host');
+ assert.equal((await use('guest','getFavorite',saved)).fullName,undefined);
+ assert.equal((await use('guest','favoritePhoto',{...saved,index:0})).type,'image/png');
+ assert.deepEqual((await use('guest2','listFavorites')).items,[]);
+ await use('guest','setFavorite',{...saved,favorite:false});
+ assert.deepEqual((await use('guest','listFavorites')).items,[]);
+ await use('guest','setFavorite',{...context,favorite:true});
+ await h.run('applyForDate','guest',d);
+ await use('host','setFavorite',{dateId:d,guestId:'guest',favorite:true});
+ await h.run('acceptApplicant','host',d,{guestId:'guest'});
+ await h.run('confirmDate','guest',d);
+ await h.safety.blockUser('host',{targetUid:'guest',confirmed:true});
+ assert.deepEqual((await use('guest','listFavorites')).items,[]);
+ await assert.rejects(use('guest','favoritePhoto',{...saved,index:0}),{code:'not-found'});
+ assert.equal(await h.db.get(favoritePath('host','guest')),null);
+ assert.equal((await use('host','listBlocked')).items[0].displayName,'guest');
+ assert.deepEqual((await use('guest','listBlocked')).items,[]);
+ assert.equal((await h.db.get(P.datePath(d))).cancelledBy,'host');
+ assert.equal((await h.dates.getMyRelatedDate('guest',{dateId:d})).state,'cancelled');
+ await h.safety.unblockUser('host',{targetUid:'guest'});
+ assert.deepEqual((await use('host','listFavorites')).items,[]);
+ assert.equal((await h.db.get(P.datePath(d))).state,'cancelled');
+});
