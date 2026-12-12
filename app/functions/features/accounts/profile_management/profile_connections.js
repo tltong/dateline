@@ -81,8 +81,8 @@ function feature({store,media,clock,discovery}){
   'profileConnections.listBlocked':op(x=>{clean(x,['after']);return {after:deid(x.after)};},async(u,x)=>{
    const limit=25,rows=await store.list('blocks/'+u+'/users',{order:[['__name__','asc']],limit,...(x.after?{after:[x.after]}:{})});
    const items=await Promise.all(rows.map(async row=>{
-    const p=row.data.displayName?null:await store.get(A.profiles(row.id));
-    return {targetUid:row.id,displayName:row.data.displayName??(!p?.hidden?p?.displayName:null)??'Blocked contact'};
+    const p=await store.get(A.profiles(row.id));
+    return {targetUid:row.id,displayName:(!p?.hidden?p?.displayName:null)??'Blocked contact'};
    }));
    return {items,next:rows.length===limit?rows.at(-1).id:null};
   })

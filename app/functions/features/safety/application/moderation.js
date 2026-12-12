@@ -41,8 +41,7 @@ function feature(store,life,authService,clock,eraseVideo=async()=>{}) {
      const v=id(targetUid);need(u!==v&&confirmed===true,'invalid-argument','Confirm the block first.');
      await store.atomic(async t=>{
        need(await t.get(A.accounts(v)),'not-found','User unavailable.');
-       const old=await t.get(block(u,v)),p=old?null:await t.get(A.profiles(v));
-       if(!old)t.set(block(u,v),{at:clock(),cleanupPending:true,...(p&&!p.hidden?{displayName:p.displayName}: {})});
+       if(!await t.get(block(u,v)))t.set(block(u,v),{at:clock(),cleanupPending:true});
        t.del(favoritePath(u,v));
      });
      // Filter every candidate inside the transactional lifecycle operation as well.
