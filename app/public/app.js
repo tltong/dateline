@@ -7,7 +7,6 @@ import {renderNewDate,renderEditDate,renderMyDates} from './features/dating/date
 import {attachVenuePicker,handleVenuePick} from './features/dating/date_objects/components/venue_picker.js';
 import {renderDiscovery,renderDatePreview} from './features/dating/date_discovery/date_discovery_module.js';
 import {renderInteractions,renderDateDetails,renderGuestProfile} from './features/dating/date_lifecycle/date_lifecycle_module.js';
-import {renderChat} from './features/chat/chat_module.js';
 import {renderWallet,tokenWalletContext,safeCheckoutUrl} from './features/payments/token_wallet/token_wallet_module.js?v=sandbox-wallet-1';
 import {renderInbox} from './features/notifications/notifications_module.js';
 import {renderBlock,renderAdmin} from './features/safety/safety_module.js';
@@ -16,7 +15,7 @@ import {pageHref,readRoute,safeReturnPath} from './utils/navigation/routes.mjs';
 const root=document.querySelector('#page'),nav=document.querySelector('#nav'),status=document.querySelector('#status');
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const E=esc;
-const T=['Drinks','Meal','Active','Movie / Show','Cultural','Getaway','Extra special','Other'], PAY=['Host pays','Guest pays','Split'], OPEN=['Men','Women','Both'], PRE=['$','$$','$$$'];
+const T=['Drinks','Meal','Active','Movie / Show','Other'], PAY=['Host pays','Guest pays','Split'], OPEN=['Men','Women','Both'], PRE=['$','$$','$$$'];
 let client,user,state,admin=false,version=0,rendering=false,signedOut=false;
 let {view,ctx}=readRoute(location.href);
 const historyNavigation=performance.getEntriesByType('navigation')[0]?.type;
@@ -25,13 +24,13 @@ if(view==='discover'&&historyNavigation==='back_forward'&&history.state?.discove
 function rememberDiscovery(){
  if(view==='discover')history.replaceState({...history.state,discovery:{url:location.href,scroll:scrollY,pages:ctx.pageCount??1}},'');
 }
-addEventListener('pagehide',rememberDiscovery);
+addEventListener('pagehide',()=>{rememberDiscovery();if(['mine','dateDetail','favorites','blockedContacts'].includes(view))history.replaceState({...history.state,screenScroll:{url:location.href,scroll:scrollY}},'');});
 addEventListener('pageshow',e=>{
- if(!e.persisted||!user||!['discover','hostProfile','favoriteProfile','guestProfile','datePreview','favorites','blockedContacts'].includes(view))return;
+ if(!e.persisted||!user||!['discover','hostProfile','favoriteProfile','guestProfile','datePreview','favorites','blockedContacts','mine','dateDetail'].includes(view))return;
  if(view==='discover'&&history.state?.discovery?.url===location.href)ctx.restoreDiscovery=history.state.discovery;
  render();
 });
-let filter={country:'MY',city:'Kuala Lumpur',...ctx.filters};
+let filter={country:'MY',city:'',...ctx.filters};delete filter.openTo;
 const call=(n,d)=>client.call(n,d), rid=()=>crypto.randomUUID();
 const btn=(a,label,extra='')=>'<button type="button" data-action="'+E(a)+'" '+extra+'>'+E(label)+'</button>';
 const inpt=(k,label,v='',attrs='')=>'<label>'+E(label)+'<input name="'+E(k)+'" value="'+E(v)+'" '+attrs+'></label>';
@@ -51,10 +50,10 @@ const card=(d,action)=>{
 };
 function setNav(){
  if(!user){nav.replaceChildren();return;}
- const links=[['discover','Discovery'],['safetyDashboard','Date Dashboard'],['favorites','Favorites'],['blockedContacts','Blocked contacts'],['mine','My Dates'],['applications','Applications'],['invites','Invitations'],['wallet','Wallet'],['inbox','Inbox'],['profile','Profile'],['out','Sign out']];
- if(admin)links.splice(-1,0,['admin','Admin']);
- nav.innerHTML=links.map(([a,b])=>a==='out'?btn(a,b):'<a data-page="'+E(a)+'" href="'+E(pageHref(a))+'"'+(view===a?' aria-current="page"':'')+'>'+E(b)+'</a>').join('');
- if(state?.eligible)call('countUnreadNotifications').then(r=>{const x=nav.querySelector('[data-page="inbox"]');if(x)x.textContent='Inbox'+(r.count?' ('+(r.count>100?'100+':r.count)+')':'');}).catch(()=>{});
+ const links=[['discover','Discovery'],['mine','Dates'],['wallet','Tokens'],['profile','Profile'],['favorites','My Contacts']];
+ const groups={discover:['discover','datePreview','hostProfile'],mine:['mine','newDate','editDate','dateDetail','guestProfile','applications','invites','chat','safetyDashboard','inbox'],wallet:['wallet'],profile:['profile','deleteConfirm'],favorites:['favorites','blockedContacts','favoriteProfile','blockConfirm']};
+ nav.innerHTML=links.map(([a,b])=>a==='out'?btn(a,b):'<a data-page="'+E(a)+'" href="'+E(pageHref(a))+'"'+(groups[a]?.includes(view)?' aria-current="page"':'')+'>'+E(b)+'</a>').join('');
+ if(state?.eligible)call('countUnreadNotifications').then(r=>{const x=nav.querySelector('[data-page="mine"]');if(x){x.querySelector('.nav-badge')?.remove();const count=r.attentionCount??r.count;if(count){const badge=document.createElement('span');badge.className='nav-badge';badge.textContent=count>100?'100+':count;badge.setAttribute('aria-label',count+' dates need attention');x.append(badge);}}}).catch(()=>{});
 }
 function screen(v,x={}){
  const destination=pageHref(v,x);
@@ -104,7 +103,7 @@ async function loadSafetyModule(){
 }
 const renderers={favorites:renderConnections,blockedContacts:renderConnections,hostProfile:renderConnectionProfile,favoriteProfile:renderConnectionProfile,profile:renderProfile,deleteConfirm:renderDeletion,discover:renderDiscovery,datePreview:renderDatePreview,
  safetyDashboard:async args=>(await loadSafetyModule()).renderSafetyDashboard(args),mine:renderMyDates,newDate:renderNewDate,editDate:renderEditDate,dateDetail:renderDateDetails,guestProfile:renderGuestProfile,
- applications:renderInteractions,invites:renderInteractions,chat:renderChat,wallet:renderWallet,inbox:renderInbox,
+ applications:renderInteractions,invites:renderInteractions,chat:renderDateDetails,wallet:renderWallet,inbox:renderInbox,
  blockConfirm:renderBlock,admin:renderAdmin};
 let releaseProfilePhotos=()=>{};
 async function render(){
@@ -119,7 +118,7 @@ async function render(){
  if(!state?.eligible&&!['profile','deleteConfirm'].includes(view)){replace('profile');return;}
  root.innerHTML='<p>Loading…</p>';
  try{
-  if(['editDate','guestProfile','chat'].includes(view)&&!ctx.date){
+  if(['editDate','guestProfile'].includes(view)&&!ctx.date){
    ctx.date=await call('getMyRelatedDate',{dateId:ctx.dateId});
   }
   const current=()=>seq===version&&user===renderUser;
@@ -129,6 +128,11 @@ async function render(){
   const html=await renderer({view,ctx,state,user,filter,call,current,useEmulators,ui});
   if(!current())return;
   show(html);
+  if(['dateDetail','chat'].includes(view))call('listMyNotifications').then(async rows=>{const matched=rows.filter(r=>!r.data.readAt&&r.data.dateId===ctx.dateId&&(!ctx.date?.viewerIsHost||!r.data.guestId||r.data.guestId===ctx.guestId));await Promise.all(matched.map(row=>call('markNotificationRead',{notificationId:row.id})));if(current()&&matched.length)setNav();}).catch(()=>{});
+  if(view==='discover')root.querySelector('[name=city]')?.addEventListener('change',e=>e.target.form.requestSubmit());
+  if(view==='profile'&&!root.querySelector('[data-action=out]'))root.insertAdjacentHTML('beforeend',btn('out','Sign out'));
+  if(admin&&view==='profile')root.insertAdjacentHTML('beforeend','<p><a href="'+E(pageHref('admin'))+'">Admin</a></p>');
+  if(historyNavigation==='back_forward'&&history.state?.screenScroll?.url===location.href)requestAnimationFrame(()=>{if(current())window.scrollTo(0,history.state.screenScroll.scroll);});
   if(ctx.restoreDiscovery){
    const {scroll}=ctx.restoreDiscovery;delete ctx.restoreDiscovery;
    requestAnimationFrame(()=>{if(current())window.scrollTo(0,scroll);});
@@ -136,7 +140,7 @@ async function render(){
   for(const node of root.querySelectorAll('[data-profile-connections]')){
    loadConnectionActions(node,{call,ui,current:()=>current()&&node.isConnected});
   }
-  const shareTarget=view==='dateDetail'?root.querySelector('[data-date-sharing]'):null;
+  const shareTarget=['dateDetail','chat'].includes(view)?root.querySelector('[data-date-sharing]'):null;
   if(shareTarget){
    const stillVisible=()=>current()&&shareTarget.isConnected;
    loadSafetyModule().then(module=>{
@@ -192,8 +196,8 @@ async function click(b){
  if(a==='dateDetail')return screen('dateDetail',{dateId:b.dataset.id});
  if(a==='editDate')return screen('editDate',{date:ctx.date});
  if(a==='guestProfile')return screen('guestProfile',{date:ctx.date,guestId:b.dataset.guest});
- if(a==='chat')return screen('chat',{date:ctx.date,guestId:b.dataset.guest});
- if(a==='older')return screen('chat',{...ctx,before:JSON.parse(b.dataset.cursor)});
+ if(a==='chat'||a==='selectThread')return screen('dateDetail',{date:ctx.date,guestId:b.dataset.guest});
+ if(a==='older')return screen('dateDetail',{...ctx,before:JSON.parse(b.dataset.cursor)});
  if(a==='seed'){await call('seedMyTestTokens',{requestId:rid()});return render();}
  if(a==='refreshWallet')return render();
  if(a==='buyTestTokens'){
@@ -250,7 +254,7 @@ async function saveProfileForm(fields,editing,requirePhoto=editing){
  status.textContent='Saving profile…';
  const photos=await collectProfilePhotos(state.draft?.photos??[],fields,
    async file=>client.upload(await prepareProfilePhoto(file)),requirePhoto);
- const profile=Object.fromEntries(Object.entries(fields).filter(([k])=>!/^(photo|removePhoto)/.test(k)));
+ const profile=Object.fromEntries(Object.entries(fields).filter(([k])=>!/^(photo|removePhoto|mainPhoto)/.test(k)));
  await call(editing?'updateMyProfile':'saveProfileDraft',{profile:{...profile,photos}});
  status.textContent='';
 }
@@ -264,7 +268,7 @@ async function submit(f){
    await saveProfileForm(x,state.complete);await refresh();ctx.editProfile=false;return render();
  }
  if(f.id==='filters'){
-   const {from,to,...rest}=x;filter={...rest,fromDisplay:from,toDisplay:to};
+   const {from,to,...rest}=x;filter={...rest,country:state.draft?.country||filter.country,fromDisplay:from,toDisplay:to};
    if(from)filter.from=Date.parse(from+'T00:00:00+08:00')-1;
    if(to)filter.to=Date.parse(to+'T23:59:59+08:00');
    return screen('discover',{filters:filter});
@@ -274,17 +278,18 @@ async function submit(f){
    if(!details.placeId)throw new Error('Select a venue from the Google Maps suggestions.');
    if(!details.area.trim())throw new Error('Confirm a neighbourhood or district for Discovery.');
    const localTime=day+'T'+time;
-   const date={...details,city:details.city.trim(),area:details.area.trim(),localTime,startsAt:timezoneMoment(localTime,details.timeZone)};
+   const date={...details,manualArea:true,city:details.city.trim(),area:details.area.trim(),localTime,startsAt:timezoneMoment(localTime,details.timeZone)};
    const r=await call(view==='editDate'?'updateMyDate':'createDate',{date,dateId:ctx.date?.dateId,requestId:f.dataset.requestId??=rid()});
    return screen('dateDetail',{dateId:r.dateId??ctx.date.dateId});
  }
  if(f.id==='lifecycle'){
+   if(x.call==='cancelDate'&&!window.confirm('Cancel this date or your participation?'))return;
    const r=await call(x.call,{dateId:ctx.date.dateId,guestId:x.guestId||undefined,message:x.message,requestId:f.dataset.requestId??=rid()});
-   return screen('dateDetail',{dateId:ctx.date.dateId});
+   return screen('dateDetail',{dateId:ctx.date.dateId,guestId:x.guestId||ctx.guestId});
  }
- if(f.id==='invite'){await call('inviteToDate',{dateId:ctx.date.dateId,guestId:x.guestId,message:x.message,requestId:f.dataset.requestId??=rid()});return render();}
+ if(f.id==='invite'){const ids=new FormData(f).getAll('guestId');if(!ids.length)throw new Error('Select at least one favorite contact.');if(!window.confirm('Invite '+ids.length+' contact'+(ids.length===1?'':'s')+' to apply?'))return;let done=0;for(const guestId of ids){try{await call('inviteToDate',{dateId:ctx.date.dateId,guestId,message:x.message,requestId:rid()});done++;}catch(e){await render();status.textContent=done+' invited. '+e.message;return;}}return render();}
  if(f.id==='completed'){
-   const photoId=x.photo?.size?await client.upload(x.photo):null;
+   const photoId=x.photo?.size?await client.upload(await prepareProfilePhoto(x.photo)):null;
    await call('postCompletedDateEntry',{dateId:ctx.date.dateId,guestId:ctx.guestId,text:x.text,photoId});return render();
  }
  if(f.id==='reportMessage'){
@@ -299,8 +304,8 @@ document.addEventListener('click',async e=>{
  try{
    rendering=true;b.disabled=true;
    if(b.dataset.photoMessage){
-     const m=await call('getDateMessagePhoto',{dateId:ctx.date.dateId,guestId:ctx.guestId,messageId:b.dataset.photoMessage});const img=document.createElement('img');img.alt='Photo shared in the date thread';photo(img,m);b.replaceWith(img);
-   }else if(b.dataset.reportMessage){root.querySelector('[name="messageId"]').value=b.dataset.reportMessage;root.querySelector('[name="reason"]').focus();}
+     const m=await call('getDateMessagePhoto',{dateId:ctx.date.dateId,guestId:b.dataset.guest||ctx.guestId,messageId:b.dataset.photoMessage});const img=document.createElement('img');img.alt='Photo shared in the date thread';photo(img,m);b.replaceWith(img);
+   }else if(b.dataset.reportMessage){const reason=prompt('Why are you reporting this message?');if(reason?.trim()){await call('reportAbuse',{kind:'message',dateId:ctx.date.dateId,guestId:b.dataset.guest||ctx.guestId,messageId:b.dataset.reportMessage,reason:reason.slice(0,80),requestId:rid()});status.textContent='Report submitted privately.';}}
    else await click(b);
  }catch(err){status.textContent=err.message;}finally{rendering=false;b.disabled=false;}
 });
@@ -315,7 +320,7 @@ try{
    if(u){
      try{
        await refresh();admin=(await u.getIdTokenResult()).claims.admin===true;
-       if(state.draft?.city&&!ctx.filters){filter.city=state.draft.city;filter.country=state.draft.country||'MY';}
+       if(state.draft?.country)filter.country=state.draft.country;
        if(view==='login'){
          const destination=restoreDestination();
          if(state.eligible&&destination){location.replace(destination);return;}

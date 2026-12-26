@@ -1,9 +1,11 @@
 {
-  "mode": "release",
+  "mode": "verify",
   "functions": [
-    "blockUser",
-    "deleteMyAccount",
-    "moderateReport"
+    "getMyOnboarding",
+    "getMyPaymentStatus",
+    "stripeWebhook",
+    "advanceDateLifecycle",
+    "datelineApi"
   ],
-  "request": "User-approved Dateline UI redesign backend phase 2; preserve old Hosting until backend verification"
+  "request": "Default to verification; a release requires an explicit request on main"
 }

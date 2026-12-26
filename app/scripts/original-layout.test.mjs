@@ -28,7 +28,7 @@ test('My Profile and Edit Profile put photos first and keep private fields out o
  ordered(viewed,'profile-carousel','Public name','City','Edit Profile');
  assert.doesNotMatch(viewed,/Private name/);
  const edited=renderProfile({state,user:{uid:'user'},ctx:{editProfile:true},ui});
- ordered(edited,'editor-photos','Gender','Full name','About you','Location','Save profile');
+ ordered(edited,'editor-photos','Gender','Name','About you','Location','Save profile');
  assert.equal([...edited.matchAll(/data-open-photo/g)].length,3);
 });
 test('profile photo edit previews replace or remove the intended slot and preserve required count',async()=>{
@@ -77,7 +77,7 @@ test('both own profile views offer verification only for saved unverified photos
 test('date form separates the reviewed public neighbourhood and private note',()=>{
  const state={complete:true,draft:{country:'MY'}};
  const html=renderNewDate({state,ui});
- ordered(html,'Enter location','Location note (optional)','confirmed guest','Area shown in Discovery','Find a neighbourhood or district','Confirm the neighbourhood name','No area is selected.');
+ ordered(html,'Enter location','Location note (optional)','confirmed guest','Area shown in Discovery','Google suggests a broad area','No area is selected.');
  assert.doesNotMatch(html,/Defaults to venue city/);
  const date={dateId:'date1',area:'Bukit Bintang',city:'Kuala Lumpur',country:'MY',areaPlaceId:'chosen-area',venue:{venue:'Private cafe'}};
  const edit=renderEditDate({state,ui,ctx:{date}});
@@ -90,9 +90,9 @@ test('date form separates the reviewed public neighbourhood and private note',()
 
 test('the accepted guest sees the confirm action without venue or note',async()=>{
  const {renderDateDetails}=await import('../public/features/dating/date_lifecycle/date_lifecycle_module.js');
- const date={dateId:'date1',area:'Bukit Bintang',state:'accepted',status:'accepted',viewerIsHost:false};
+ const date={dateId:'date1',area:'Bukit Bintang',state:'accepted',status:'accepted',viewerIsHost:false,cutoff:Date.now()+60000,hostUid:'host'};
  const html=await renderDateDetails({current:()=>true,ctx:{dateId:'date1'},user:{uid:'guest'},call:async()=>date,
   ui:{...ui,fmt:()=>'',tag:()=>'',actionForm:label=>label}});
- ordered(html,'Bukit Bintang','The exact venue appears after you confirm.','Confirm for 1 token');
+ ordered(html,'The exact venue appears after you confirm.','Conversation','Confirm for 1 token');assert.doesNotMatch(html,/Bukit Bintang/);
  assert.doesNotMatch(html,/Location note:/);
 });

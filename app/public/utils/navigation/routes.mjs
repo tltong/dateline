@@ -40,6 +40,7 @@ export function pageHref(view,context={}){
  if(context.before&&identifier(context.before.id)&&stamp(context.before.at)!==null){
    p.set('beforeId',context.before.id);p.set('beforeAt',context.before.at);
  }
+ if(view==='mine'&&context.tab==='completed')p.set('tab','completed');
  if(view==='wallet'){
   if(identifier(context.orderId))p.set('orderId',context.orderId);
   if(['success','cancel'].includes(context.checkout))p.set('checkout',context.checkout);
@@ -58,6 +59,7 @@ export function readRoute(href){
  const at=url.searchParams.get('beforeAt');
  if(before)ctx.before=before;
  if(beforeId&&at!==null&&stamp(Number(at))!==null)ctx.before={id:beforeId,at:Number(at)};
+ if(view==='mine'&&url.searchParams.get('tab')==='completed')ctx.tab='completed';
  if(view==='wallet'){
    const order=identifier(url.searchParams.get('orderId')),checkout=url.searchParams.get('checkout');
    if(order)ctx.orderId=order;

@@ -9,10 +9,10 @@ export function profileGallery(indexes,attrs=()=>'',title='Profile',verified=[])
   '<p class="fine">No photos uploaded.</p>';
 }
 export function profileEditorPhotos(saved,verified=[],canVerify=false){
- return '<section class="editor-photos"><h2>Photos</h2><p class="fine">One photo is required. You can add up to three. The first is your main photo.</p><div class="photo-tiles">'+
+ return '<section class="editor-photos"><h2>Photos</h2><p class="fine">One photo is required. You can add up to three. Choose which photo appears first.</p><div class="photo-tiles">'+
  indexes.map(i=>'<div class="photo-tile" data-photo-slot="'+i+'"><button type="button" class="photo-tile-preview" data-open-photo aria-label="Enlarge photo '+(i+1)+'"'+(saved[i]?'':' hidden')+'>'+
  thumbs(i,saved[i]?'data-own-photo':'')+'</button><label class="photo-pick">'+(saved[i]?'Replace':'Add')+' '+(i===0?'main photo':'photo '+(i+1))+
- '<input type="file" name="photo'+i+'" accept="'+mediaTypes+'"></label><button type="button" data-remove-photo'+(saved[i]?'':' hidden')+'>Remove</button>'+photoBadge(saved[i]&&verified[i])+(saved[i]&&canVerify&&!verified[i]?'<button type="button" data-verify-photo="'+i+'">Verify photo</button>':'')+'<input name="removePhoto'+i+'" type="hidden" value=""></div>').join('')+'</div></section>';
+ '<input type="file" name="photo'+i+'" accept="'+mediaTypes+'"></label><button type="button" data-remove-photo'+(saved[i]?'':' hidden')+'>Remove</button>'+photoBadge(saved[i]&&verified[i])+(saved[i]&&canVerify&&!verified[i]?'<button type="button" data-verify-photo="'+i+'">Verify photo</button>':'')+'<label class="main-photo-choice"'+(saved[i]?'':' hidden')+'><input type="radio" name="mainPhoto" value="'+i+'"'+(i===0?' checked':'')+'> '+(i===0?'Main photo':'Make main photo')+'</label><input name="removePhoto'+i+'" type="hidden" value=""></div>').join('')+'</div></section>';
 }
 export function profileRows(p,E,labels={}){
  const rows=Object.entries({gender:'Gender',height:'Height',education:'Education',occupation:'Occupation',religion:'Religion',datingPreference:'Dating preference',country:'Country',city:'City',aboutMe:'About',...labels});
@@ -25,7 +25,7 @@ export async function collectProfilePhotos(saved,fields,upload,requirePhoto){
  return Promise.all(plan.map(async (item,i)=>{
   if(!item||typeof item==='string')return item;
   try{return await upload(item);}catch(error){throw new Error('Photo '+(i+1)+': '+(error?.message||'Upload failed. Please try again.'));}
- })).then(items=>items.filter(Boolean));
+ })).then(items=>{const chosen=fields.mainPhoto===undefined?0:Number(fields.mainPhoto);if(Number.isInteger(chosen)&&chosen>=0&&chosen<items.length&&items[chosen])items.unshift(...items.splice(chosen,1));return items.filter(Boolean);});
 }
 const allowed=new Set(mediaTypes.split(','));
 function mediaUrl(r){return allowed.has(r?.type)&&r.data?'data:'+r.type+';base64,'+r.data:null;}
@@ -48,11 +48,11 @@ export function attachProfilePhotos(root,call){
  for(const img of root.querySelectorAll('[data-profile-image]:not(.photo-tile img),[data-profile-image][data-own-photo]'))load(img);
  if(editor){
   for(const tile of editor.querySelectorAll('[data-photo-slot]')){
-   const file=tile.querySelector('input[type=file]'),removed=tile.querySelector('input[type=hidden]'),pic=tile.querySelector('img'),preview=tile.querySelector('[data-open-photo]'),remove=tile.querySelector('[data-remove-photo]');
+   const file=tile.querySelector('input[type=file]'),removed=tile.querySelector('input[type=hidden]'),mainChoice=tile.querySelector('.main-photo-choice'),pic=tile.querySelector('img'),preview=tile.querySelector('[data-open-photo]'),remove=tile.querySelector('[data-remove-photo]');
    const release=()=>{if(urls.delete(pic.src))URL.revokeObjectURL(pic.src);};
    const hideVerification=()=>{for(const el of tile.querySelectorAll('[data-verify-photo],[data-photo-verified]'))el.hidden=true;};
-   file.addEventListener('change',()=>{if(!file.files.length)return;hideVerification();release();const blob=URL.createObjectURL(file.files[0]);urls.add(blob);pic.src=blob;preview.hidden=false;remove.hidden=false;removed.value='';});
-   remove.addEventListener('click',()=>{hideVerification();release();file.value='';pic.removeAttribute('src');preview.hidden=true;remove.hidden=true;removed.value='1';});
+   file.addEventListener('change',()=>{if(!file.files.length)return;hideVerification();release();const blob=URL.createObjectURL(file.files[0]);urls.add(blob);pic.src=blob;preview.hidden=false;remove.hidden=false;if(mainChoice)mainChoice.hidden=false;removed.value='';});
+   remove.addEventListener('click',()=>{hideVerification();release();file.value='';pic.removeAttribute('src');preview.hidden=true;remove.hidden=true;if(mainChoice)mainChoice.hidden=true;removed.value='1';});
   }
  }
  if(!root.querySelector('[data-open-photo]'))return ()=>{};
