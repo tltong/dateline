@@ -28,6 +28,12 @@ Keep reusable operations in the corresponding `utils/` tree. Shared Firebase, lo
 
 Check whether an existing component can be reused or extended before creating a new complex UI component. Keep shared components in `app/public/utils/ui/<component_name>/` with their JavaScript and CSS; pass data and callbacks so they remain independent of Firebase and feature logic. Keep single-feature components in the owning feature. Retain the shared navigation and controller conventions, preserve reachable links, and preserve relevant screen state on return. Load heavy photos/videos and nonessential data only when needed; avoid unnecessary repeated requests.
 
+### Shared static assets
+
+- Store reusable, application-owned UI images, illustrations and logos in `app/public/assets/images/`, and shared icons in `app/public/assets/icons/`. Use descriptive, consistent filenames and reference the same asset from every consuming page rather than duplicating it.
+- Keep genuinely feature-specific artwork with its owning feature; move it into the shared assets folder when it becomes reusable. Version these static assets in GitHub and deploy them with Firebase Hosting. Optimize image dimensions and file sizes for mobile, prefer SVG for suitable icons, and provide accessible labels or alternative text where appropriate.
+- Keep user-uploaded profile photos, videos, messages and safety media in their existing access-controlled Firebase Storage or backend storage paths. Never store personal or private user media in the public assets directory or GitHub.
+
 ## Database ownership and access
 
 Every application-owned Firestore collection, subcollection or standalone document has one owning feature. Other features, pages and entry points use its public API, not direct cross-feature queries or writes. Keep Firestore paths, query logic and mapping in the owning feature's infrastructure repositories. Perform database operations through the shared Firebase CRUD/data access utilities in `app/functions/utils/firebase/` or `app/public/utils/firebase/` as appropriate.
