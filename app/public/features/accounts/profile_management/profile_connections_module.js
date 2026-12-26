@@ -30,7 +30,7 @@ export async function renderConnections({view,ctx,call,ui,current}){
   (favorites?(item.city?'<p>'+E(item.city)+'</p>':'')+
     '<a href="'+E(pageHref('favoriteProfile',{targetUid:item.targetUid}))+'">View profile</a>':
     btn('unblockContact','Unblock','data-id="'+E(item.targetUid)+'"'))+'</article>').join('');
- return '<h1>'+(favorites?'Favorites':'Blocked contacts')+'</h1><div class="grid">'+
+ return '<h1>My Contacts</h1><div class="subtabs" aria-label="Contact lists"><a href="'+E(pageHref('favorites'))+'"'+(favorites?' aria-current="page"':'')+'>Favorites</a><a href="'+E(pageHref('blockedContacts'))+'"'+(!favorites?' aria-current="page"':'')+'>Blocked</a></div><div class="grid">'+
   (list||'<p class="empty">'+(favorites?'No favorite profiles on this page.':'No blocked contacts.')+'</p>')+'</div>'+
   (r.next?btn('nextRefs','Next page','data-before="'+E(r.next)+'"'):'');
 }
@@ -42,7 +42,7 @@ export async function renderConnectionProfile({view,ctx,call,ui,current}){
  if(!current())return '';
  const fallback=saved?'favorites':'discover';
  const back=history.length>1&&document.referrer&&new URL(document.referrer).origin===location.origin&&
-   (saved?new URL(document.referrer).pathname===pages.favorites:[pages.discover,pages.datePreview].includes(new URL(document.referrer).pathname));
+   (saved?new URL(document.referrer).pathname===pages.favorites:[pages.discover,pages.datePreview,pages.dateDetail,pages.chat].includes(new URL(document.referrer).pathname));
  return '<h1>Profile</h1><div class="original-layout"><div class="panel">'+
    (back?ui.btn('backToProfiles',saved?'Back to Favorites':'Back to dates'):'<a href="'+E(pageHref(fallback))+'">'+(saved?'Back to Favorites':'Back to Discovery')+'</a>')+
    profileGallery(p.photos,()=>saved?'data-favorite-photo="'+E(ctx.targetUid)+'"':'data-date-photo="'+E(ctx.dateId)+'"','Profile',p.photoVerified)+

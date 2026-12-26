@@ -22,19 +22,19 @@ export function renderProfile({state,user,ui,ctx={}}){
  const p=state.draft||{}, saved=p.photos??[], editing=!state.complete||ctx.editProfile;
  const pick=(name,label,optional=false)=>profileSelect(E,name,label,p[name],optional);
  const age=form('age',inpt('birthYear','Private birth year',state.birthYear??'','type="number" required min="1900"')+(state.eligible?'':'<p>Choose a birth year to check eligibility. You must turn 19 or older this calendar year.</p>'),state.registered?'Update birth year':'Finish registration');
- const account=(state.registered?'<details class="panel"><summary>Private account settings</summary><p class="fine">Your invite ID: '+E(user.uid)+'</p>'+age+btn('deletePreview','Review account deletion')+'</details>':age);
+ const account=(state.registered?'<details class="panel"><summary>Private account settings</summary>'+age+btn('deletePreview','Review account deletion')+btn('out','Sign out')+'</details>':age);
  if(!state.eligible)return '<h1>Profile</h1><div class="original-layout">'+age+(state.registered?btn('deletePreview','Review account deletion'):'')+'</div>';
  if(!editing)return '<h1>My Profile</h1><div class="original-layout"><section class="panel">'+profileGallery(saved.map((_,i)=>i),()=> 'data-own-photo','Profile',state.photoVerified)+
   (state.photoVerificationAvailable&&saved.some((_,i)=>!state.photoVerified?.[i])?'<button type="button" data-verify-photo>Verify a photo</button>':'')+
   profileVideoMarkup(E,{owner:true})+'<h2 class="profile-name">'+E(p.displayName)+'</h2>'+profileBadge(state.profileVerified)+profileRows(p,E)+'<div class="actions">'+btn('editProfileView','Edit Profile')+'</div></section>'+account+'</div>';
  const body=profileEditorPhotos(saved,state.photoVerified,state.photoVerificationAvailable)+profileVideoMarkup(E,{owner:true,editing:true})+'<hr><div class="stack-fields">'+pick('gender','Gender')+
-  inpt('height','Height (cm)',p.height??'','type="number"')+inpt('fullName','Full name (private)',p.fullName)+inpt('displayName','Display name',p.displayName)+
+  inpt('height','Height (cm)',p.height??'','type="number"')+inpt('name','Name',p.displayName??'','required maxlength="120"')+
   pick('education','Education',true)+inpt('occupation','Occupation',p.occupation)+pick('religion','Religion',true)+pick('datingPreference','Dating preference',true)+
   '<label>About you<textarea name="aboutMe" rows="3" maxlength="1500">'+E(p.aboutMe)+'</textarea></label><hr><h2>Location</h2>'+
   pick('country','Country')+inpt('city','City',p.city)+'</div>'+
   '<div class="actions">'+btn('locateProfile','Use my location')+'<button type="button" data-action="useProfileLocation" hidden>Use suggested location</button></div>'+
   '<p class="fine">If you allow it, an approximate location is sent to Google to suggest your city and country. Coordinates aren’t saved.</p><p id="profileLocationStatus" role="status"></p>'+
-  '<p class="fine">Other eligible members can see the optional dating details you fill in. Your full name and birth year are private.</p>';
+  '<p class="fine">Other eligible members can see the optional dating details you fill in. Your birth year is private. Your name is visible on your profile.</p>';
  return '<h1>'+(state.complete?'Edit Profile':'Complete your profile')+'</h1><div class="original-layout">'+
   form('profile',body,state.complete?'Save profile':'Save profile draft')+
   (state.complete?btn('viewProfile','Back to profile'):btn('complete','Complete profile','class="primary"'))+account+'</div>';

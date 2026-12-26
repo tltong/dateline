@@ -34,7 +34,7 @@ function distanceKm(a,b){
  const h=Math.sin(dlat/2)**2+Math.cos(rad(a.latitude))*Math.cos(rad(b.latitude))*Math.sin(dlon/2)**2;
  return 12742*Math.asin(Math.sqrt(Math.min(1,h)));
 }
-function resolveArea({venue,candidate,country,area}){
+function resolveArea({venue,candidate,country,area,manualArea=false}){
  let expected=suggestedArea(venue,country),city=cityOf(venue,country);
  if(candidate){
    const result=areaResult(candidate,country);
@@ -43,6 +43,11 @@ function resolveArea({venue,candidate,country,area}){
      'invalid-argument','Choose a neighbourhood near the venue in the same city.');
    expected=result.label;city||=result.city;
    need(sensible(expected,venue,city),'invalid-argument','Choose a broad area that does not identify the venue.');
+ }
+ if(manualArea){
+   const {revealsVenue}=require('../../date_objects/domain/location_privacy');
+   need(city&&sensible(area,venue,city)&&/^[\p{L}\p{M}\p{N} .,'’()&-]+$/u.test(area)&&!revealsVenue(area,venueTerms(venue)), 'invalid-argument','Choose a broad neighbourhood, not the venue, street or address.');
+   return {area,city};
  }
  need(city&&expected&&area.normalize('NFC').toLowerCase().replace(/\s+/g,' ')===expected.trim().normalize('NFC').toLowerCase().replace(/\s+/g,' '),'invalid-argument','Review and enter the neighbourhood shown in the Google Maps suggestions.');
  return {area,city};

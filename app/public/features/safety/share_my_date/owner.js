@@ -11,13 +11,15 @@ function linkButtons({btn,E},item){
  return btn('copySafetyLink','Copy link',attrs)+btn('shareSafetyLink','Share',attrs);
 }
 export function shareControls(ui,item){
- if(!item?.canCreate&&!item?.hasLink)return '';
+ if(!item?.canCreate&&!item?.hasLink&&!item?.canConclude)return '';
  const {E,btn,fmt}=ui;
  return '<section class="panel" aria-label="Share My Date"><h2>Share My Date</h2>'+
  (item.token?'<p>Link expires '+E(fmt(item.expiresAt,item.timeZone))+'.</p><div class="actions">'+linkButtons(ui,item)+'</div>':
-  item.hasLink?'': '<p>Share the venue, both participants’ display names and profile photos, and your check-ins with someone you trust. Anyone who gets the link can open it. It cannot be closed early and expires '+E(fmt(item.expiresAt,item.timeZone))+'.</p>'+
+  item.hasLink||!item.canCreate?'': '<p>Share the venue, both participants’ display names and profile photos, and your check-ins with someone you trust. Anyone who gets the link can open it. It cannot be closed early and expires '+E(fmt(item.expiresAt,item.timeZone))+'.</p>'+
    btn('createSafetyLink','Create share link',idAttr(E,item.dateId)))+
- (item.hasLink&&!item.token?'<p>Link expired.</p>':'')+'</section>';
+ (item.hasLink&&!item.token?'<p>Link expired.</p>':'')+
+ (item.canCheckIn?'<div class="actions">'+btn('safetyCheckIn','Check in without location',idAttr(E,item.dateId))+btn('safetyCheckInPin','Check in & share my location',idAttr(E,item.dateId))+'</div>':'')+
+ (item.canConclude?'<div class="actions">'+btn('concludeSafetyDate','Mark date complete',idAttr(E,item.dateId))+'</div>':'')+'</section>';
 }
 export async function loadDateSharing(target,{call,ui,current}){
  const {dateSharing:dateId,dateState}=target.dataset;

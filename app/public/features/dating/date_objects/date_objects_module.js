@@ -1,7 +1,11 @@
+import {pageHref} from '../../../utils/navigation/routes.mjs';
+import {dateDisplayState,dateLabel,isPastDate,needsDateAction} from './components/date-status.js';
+export {dateDisplayState,dateLabel,isPastDate,needsDateAction};
 const zones={MY:'Asia/Kuala_Lumpur',SG:'Asia/Singapore'};
 const countryNames={MY:'Malaysia',SG:'Singapore'};
 function dateForm({state,ui},d={}){
  const {E,form,inpt,select,btn,T,PAY,OPEN,PRE}=ui;
+ const types=d.dateType&&!(T??[]).includes(d.dateType)?[...(T??[]),d.dateType]:T;
  const country=d.country??state.draft?.country??'';
  let local='';
  if(d.startsAt){const x=new Intl.DateTimeFormat('en-CA',{timeZone:d.timeZone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d.startsAt).reduce((a,p)=>(a[p.type]=p.value,a),{});local=x.year+'-'+x.month+'-'+x.day+'T'+x.hour+':'+x.minute;}
@@ -16,14 +20,12 @@ function dateForm({state,ui},d={}){
   '<small>Venue search by Google Maps</small>'+
   '<label>Location note (optional)<textarea name="locationNote" rows="2" maxlength="300" aria-describedby="location-note-help" placeholder="e.g. Meet by the entrance">'+E(d.locationNote)+'</textarea></label>'+
   '<small id="location-note-help" class="fine">Only you and the confirmed guest can see this note.</small>'+
-  '<div class="stack-fields"><strong>Area shown in Discovery</strong><p id="areaHint" class="fine">Select a venue to get a neighbourhood suggestion. If it is missing or unsuitable, search for a nearby neighbourhood.</p>'+
-  '<label>Find a neighbourhood or district<input id="areaQuery" autocomplete="off" maxlength="150"></label>'+
-  '<div id="areaSuggestions" class="venue-options" aria-live="polite"></div>'+
-  inpt('area','Confirm the neighbourhood name',d.area??'','maxlength="100" required aria-describedby="areaHint areaPreview"')+
+  '<div class="stack-fields">'+inpt('area','Area shown in Discovery',d.area??'','maxlength="100" required aria-describedby="areaHint areaPreview" placeholder="Neighbourhood or district"')+
+  '<p id="areaHint" class="fine">Google suggests a broad area; review or enter your own. Do not include the exact venue or address.</p>'+
   '<p id="areaPreview" class="fine" aria-live="polite">'+(d.area?'Discovery will show: '+E(d.area)+(d.city?', '+E(d.city):''):'No area is selected.')+'</p>'+
-  '<input type="hidden" name="areaPlaceId" value="'+E(d.areaPlaceId??'')+'"></div>'+
+  '<input type="hidden" name="manualArea" value="1"><input type="hidden" name="areaPlaceId" value=""></div>'+
   '<input type="hidden" name="country" value="'+E(country)+'"><input type="hidden" name="placeId" value="'+E(d.placeId??'')+'"><input type="hidden" name="timeZone" value="'+E(d.timeZone??zones[country]??'')+'"></fieldset><hr>'+
-  '<div class="stack-fields">'+select('dateType','Date Type',T,d.dateType,true)+'<div data-custom-type'+(d.dateType==='Other'?'':' hidden')+'>'+
+  '<div class="stack-fields">'+select('dateType','Date Type',types,d.dateType,true)+'<div data-custom-type'+(d.dateType==='Other'?'':' hidden')+'>'+
   inpt('customDateType','Enter your date type',d.customDateType,'maxlength="60"'+(d.dateType==='Other'?' required':''))+'</div>'+
   select('whoPays','Who Pays',PAY,d.whoPays,true)+select('openTo','Open To',OPEN,d.openTo,true)+select('prestige','Prestige',PRE,d.prestige,true)+
   '<label>Other comments <span class="fine">(optional, shown in Discovery)</span><textarea name="comment" rows="3" maxlength="1000" placeholder="Do not include the exact venue, address or a map link">'+E(d.comment)+'</textarea></label></div>',
@@ -36,7 +38,7 @@ export function selectedVenue(form,p){
  fields.city.value=p.city??'';
  fields.city.readOnly=!!p.city;
  if(!p.city){fields.city.placeholder='Enter the venue city';}
- fields.area.value='';
+ fields.area.value=p.suggestedArea??'';
  if(fields.areaPlaceId)fields.areaPlaceId.value='';
  fields.timeZone.value=p.timeZone||zones[p.country]||zones[fields.country.value]||'';
 }
@@ -44,12 +46,17 @@ export function selectedVenue(form,p){
 export const renderNewDate=runtime=>dateForm(runtime);
 export const renderEditDate=runtime=>dateForm(runtime,runtime.ctx.date);
 
-export async function renderMyDates({view,ctx,state,user,filter,call,current,useEmulators,ui}){
- const {E,form,fields,inpt,select,btn,tag,fmt,rowDates,actionForm,T,PAY,OPEN,PRE}=ui;
- let html='';
-
-   const r=await call('listMyDates',{before:ctx.before});
-   html='<h1>My Dates</h1>'+(state.complete?btn('newDate','Create date'):'<p>Complete your profile to create dates.</p>')+'<div class="grid">'+rowDates(r.dates,'dateDetail')+'</div>'+(r.next?btn('nextRefs','Next page','data-before="'+E(r.next)+'"'):'');
-
- return html;
+async function allDateRefs(call,name){
+ const items=[];let before;do{const r=await call(name,{summary:true,...(before?{before}:{})});items.push(...r.dates);before=r.next;}while(before);return items;
+}
+export async function renderMyDates({ctx,state,call,current,ui}){
+ const {E,btn,fmt,tag}=ui,completed=ctx.tab==='completed';
+ const [hosted,related,notices]=await Promise.all([allDateRefs(call,'listMyDates'),allDateRefs(call,'listMyInteractions'),call('listMyNotifications').catch(()=>[])]);
+ if(!current())return '';
+ const unread=new Set(notices.filter(x=>!x.data.readAt).map(x=>x.data.dateId));
+ const all=[...new Map([...hosted,...related].map(d=>[d.dateId,d])).values()];
+ const rows=all.filter(d=>isPastDate(d)===completed).sort((a,b)=>completed?b.startsAt-a.startsAt:Number(needsDateAction(b))-Number(needsDateAction(a))||a.startsAt-b.startsAt);
+ return '<h1>Dates</h1><div class="date-list-toolbar">'+(state.complete?btn('newDate','+ Create Date','class="primary"'):'<p>Complete your profile to create dates.</p>')+'</div>'+
+ '<div class="subtabs" aria-label="Date history"><a href="'+E(pageHref('mine'))+'"'+(!completed?' aria-current="page"':'')+'>Upcoming</a><a href="'+E(pageHref('mine',{tab:'completed'}))+'"'+(completed?' aria-current="page"':'')+'>Completed</a></div>'+
+ '<div class="date-list">'+(rows.map(d=>'<article class="card '+(needsDateAction(d)?'action-required':'')+'"><h3>'+E(d.customDateType||d.dateType)+'</h3><p>'+E(fmt(d.startsAt,d.timeZone))+'</p><p>'+tag(dateLabel(dateDisplayState(d)))+tag(d.viewerIsHost?'Hosting':d.host?.displayName||'Guest')+(needsDateAction(d)?'<span class="attention-badge">Action Required</span>':'')+(unread.has(d.dateId)?'<span class="unread-badge">New update</span>':'')+'</p>'+btn('dateDetail','Open date','data-id="'+E(d.dateId)+'"')+'</article>').join('')||'<p class="empty">'+(completed?'No past dates.':'No upcoming dates.')+'</p>')+'</div>';
 }

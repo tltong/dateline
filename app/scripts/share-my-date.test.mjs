@@ -42,12 +42,13 @@ test('confirmed date details render before the sharing request',async()=>{
  const call=async(name)=>{
   calls.push(name);
   if(name==='getMyRelatedDate')return {dateId:'d',startsAt:0,dateType:'Meal',state:'confirmed',status:'confirmed',venue:{venue:'Cafe'},locationNote:'Outside'};
+  if(name==='listDateMessages')return {messages:[],people:[],hostUid:'host',guestId:'guest'};
   assert.fail('Unexpected blocking request: '+name);
  };
  const session={ctx:{dateId:'d'},current:()=>true,user:{uid:'guest'},ui:{...ui,tag:()=>'',actionForm:()=>''}};
  const html=await renderDateDetails({...session,call});
  assert.match(html,/Cafe[\s\S]*Outside[\s\S]*data-date-sharing="d"/);
- assert.deepEqual(calls,['getMyRelatedDate']);
+ assert.deepEqual(calls,['getMyRelatedDate','listDateMessages']);
  const accepted=await renderDateDetails({...session,call:async()=>({dateId:'d',state:'accepted',status:'accepted'})});
  const otherApplicant=await renderDateDetails({...session,call:async()=>({dateId:'d',state:'confirmed',status:'applied'})});
  for(const unshared of [accepted,otherApplicant])assert.doesNotMatch(unshared,/data-date-sharing/);

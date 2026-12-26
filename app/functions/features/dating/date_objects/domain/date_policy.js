@@ -3,6 +3,7 @@ const {need,optional,str}=require('../../../../shared/errors');
 const {publicArea}=require('./location_privacy');
 const cutoff=d=>d.startsAt-3600000;
 const TYPES=['Drinks','Meal','Active','Movie / Show','Cultural','Getaway','Extra special','Other'];
+const NEW_TYPES=['Drinks','Meal','Active','Movie / Show','Other'];
 const PAYS=['Host pays','Guest pays','Split'];
 const OPEN=['Men','Women','Both'];
 const PRESTIGE=['$','$$','$$$'];
@@ -28,4 +29,4 @@ function normalize(x,now){
  return out;
 }
 function visible(d,dateId,host,status=null){return {dateId,startsAt:d.startsAt,timeZone:d.timeZone,country:d.country,city:d.city,area:publicArea(d),dateType:d.dateType,customDateType:publicArea(d)?d.customDateType:'',whoPays:d.whoPays,openTo:d.openTo,prestige:d.prestige,comment:publicArea(d)?d.comment:'',host,status};}
-module.exports={cutoff,TYPES,PAYS,OPEN,PRESTIGE,terminal,isOpen,cityKey,canJoin,slotConflict,normalize,visible};
+module.exports={cutoff,TYPES,NEW_TYPES,PAYS,OPEN,PRESTIGE,terminal,isOpen,cityKey,canJoin,slotConflict,normalize,visible};
