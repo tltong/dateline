@@ -1,3 +1,4 @@
+import {icon} from '../../../utils/ui/icons.js';
 import {pageHref,pages} from '../../../utils/navigation/routes.mjs';
 import {profileGallery,profileRows,profileBadge} from './components/photos.js';
 import {profileVideoMarkup} from './components/profile_video_markup.js';
@@ -26,11 +27,11 @@ export async function renderConnections({view,ctx,call,ui,current}){
  const {E,btn}=ui, favorites=view==='favorites';
  const r=await connectionCall(call,favorites?'listFavorites':'listBlocked',ctx.before?{after:ctx.before}:{});
  if(!current())return '';
- const list=r.items.map(item=>'<article class="card"><h2>'+E(item.displayName)+'</h2>'+
+ const list=r.items.map(item=>'<article class="card contact-card"><div class="contact-avatar">'+icon('person')+(favorites?'<img alt="" data-contact-photo="'+E(item.targetUid)+'">':'')+'</div><h2>'+E(item.displayName)+'</h2>'+
   (favorites?(item.city?'<p>'+E(item.city)+'</p>':'')+
     '<a href="'+E(pageHref('favoriteProfile',{targetUid:item.targetUid}))+'">View profile</a>':
     btn('unblockContact','Unblock','data-id="'+E(item.targetUid)+'"'))+'</article>').join('');
- return '<h1>My Contacts</h1><div class="subtabs" aria-label="Contact lists"><a href="'+E(pageHref('favorites'))+'"'+(favorites?' aria-current="page"':'')+'>Favorites</a><a href="'+E(pageHref('blockedContacts'))+'"'+(!favorites?' aria-current="page"':'')+'>Blocked</a></div><div class="grid">'+
+ return '<h1>My Contacts</h1><div class="subtabs" aria-label="Contact lists"><a href="'+E(pageHref('favorites'))+'"'+(favorites?' aria-current="page"':'')+'>Favorites</a><a href="'+E(pageHref('blockedContacts'))+'"'+(!favorites?' aria-current="page"':'')+'>Blocked</a></div><div class="grid contacts-grid">'+
   (list||'<p class="empty">'+(favorites?'No favorite profiles on this page.':'No blocked contacts.')+'</p>')+'</div>'+
   (r.next?btn('nextRefs','Next page','data-before="'+E(r.next)+'"'):'');
 }
@@ -43,10 +44,10 @@ export async function renderConnectionProfile({view,ctx,call,ui,current}){
  const fallback=saved?'favorites':'discover';
  const back=history.length>1&&document.referrer&&new URL(document.referrer).origin===location.origin&&
    (saved?new URL(document.referrer).pathname===pages.favorites:[pages.discover,pages.datePreview,pages.dateDetail,pages.chat].includes(new URL(document.referrer).pathname));
- return '<h1>Profile</h1><div class="original-layout"><div class="panel">'+
-   (back?ui.btn('backToProfiles',saved?'Back to Favorites':'Back to dates'):'<a href="'+E(pageHref(fallback))+'">'+(saved?'Back to Favorites':'Back to Discovery')+'</a>')+
+ return '<h1>Profile</h1><div class="original-layout profile-layout"><div class="profile-back">'+
+   (back?ui.btn('backToProfiles',saved?'Back to Favorites':'Back to dates'):'<a href="'+E(pageHref(fallback))+'">'+(saved?'Back to Favorites':'Back to Discovery')+'</a>')+'</div><div class="panel profile-showcase"><div class="profile-media">'+
    profileGallery(p.photos,()=>saved?'data-favorite-photo="'+E(ctx.targetUid)+'"':'data-date-photo="'+E(ctx.dateId)+'"','Profile',p.photoVerified)+
    profileVideoMarkup(E,saved?{uid:ctx.targetUid}:{dateId:ctx.dateId})+
-   '<h2 class="profile-name">'+E(p.displayName)+'</h2>'+profileBadge(p.profileVerified)+profileRows(p,E)+
-   connectionActions(ui,context)+'</div></div>';
+   '</div><div class="profile-info"><h2 class="profile-name">'+E(p.displayName)+'</h2>'+profileBadge(p.profileVerified)+profileRows(p,E)+
+   connectionActions(ui,context)+'</div></div></div>';
 }

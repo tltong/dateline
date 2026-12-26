@@ -94,3 +94,195 @@ header{position:sticky;top:0;z-index:20;gap:.5rem;padding-block:.65rem}
 .safety-photo-label input{display:block;max-width:100%}
 .safety-history,.safety-link-details{margin:.75rem 0}
 .safety-history summary,.safety-link-details summary{cursor:pointer;font-weight:600}
+
+/* Dateline visual system: shared blush surfaces, burgundy accents and editorial type. */
+:root{
+ --ink:#30252e;--muted:#756771;--brand:#783457;--brand-deep:#492139;
+ --paper:#fff;--line:#e7dce3;--wash:#fcf7f9;--blush:#f4e7ed;
+ --shadow:0 5px 18px #55233d0a;--radius:14px;
+ font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+body{min-height:100vh;background:linear-gradient(135deg,#fffafb 0%,#faf4f7 60%,#fcf8fa 100%)}
+header{padding:.8rem max(1.25rem,calc((100vw - 72rem)/2));align-items:center;gap:2rem;box-shadow:0 2px 12px #50233c08}
+.brand{display:inline-flex;align-items:center;gap:.36rem;font-family:Georgia,"Times New Roman",serif;font-weight:700;color:var(--brand-deep);letter-spacing:-.035em;font-size:1.6rem;white-space:nowrap}
+.brand-mark{width:1.1em;height:1.1em;vertical-align:middle;color:var(--brand)}
+.ui-icon{width:1.03em;height:1.03em;flex:none;vertical-align:-.12em}
+#nav{justify-content:center;gap:.4rem;overflow:visible}
+#nav a{display:inline-flex;align-items:center;justify-content:center;gap:.35rem;font-weight:600;color:var(--muted);border-radius:999px;font-size:.87rem;padding:.48rem .85rem;background:transparent}
+#nav a[aria-current=page]{background:var(--brand);color:white;box-shadow:0 3px 8px #78345725}
+#nav a:hover:not([aria-current=page]){background:var(--blush);color:var(--brand-deep)}
+main{max-width:72rem;padding:2rem 1.5rem 3rem}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;letter-spacing:-.023em;color:var(--brand-deep);font-weight:700}
+h1{font-size:clamp(1.9rem,3vw,2.55rem);margin:0 0 .35rem}h2{font-size:1.4rem}h3{font-size:1.17rem}
+main>p.fine{margin:.25rem 0 1.35rem}
+.card,form,.panel{border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid var(--line);padding:1rem 1.15rem}
+.card,.panel{overflow-wrap:anywhere}
+button,input,select,textarea{border-radius:9px;min-height:42px}
+button,a{touch-action:manipulation}
+button{font-weight:600;color:var(--brand-deep);transition:background .12s,border-color .12s}
+button:hover:not(:disabled){border-color:var(--brand);background:#fff7fb}
+button.primary:hover:not(:disabled),button[type=submit]:hover:not(:disabled){background:var(--brand-deep);color:white}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+a{color:var(--brand)}
+.tag{background:#f2e5ed;color:#642b4d;font-size:.78rem;font-weight:600;line-height:1.4;padding:.2rem .55rem;margin:.12rem .25rem .12rem 0}
+.tag[data-photo-verified],.tag[title^="At least"]{background:#e6f1eb;color:#245843}
+.fine,.empty{color:var(--muted)}
+.empty{padding:1.2rem;text-align:center;border:1px dashed var(--line);border-radius:var(--radius);grid-column:1/-1}
+[hidden]{display:none!important}
+.visually-hidden{position:absolute!important;clip:rect(0,0,0,0);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+
+/* Sign-in reference: real-date editorial artwork beside an uncluttered form. */
+html[data-screen="login"] header{display:none}
+html[data-screen="login"] main{max-width:75rem;min-height:100vh;display:grid;align-content:center;padding:2rem}
+html[data-screen="login"] #status:not(:empty){background:#fff;border:1px solid var(--line);padding:.75rem;border-radius:10px}
+.sign-in-layout{display:grid;grid-template-columns:1fr 1fr;background:#fff;border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:0 20px 60px #56314513;min-height:39rem}
+.sign-in-hero{background:#e8d5bf url("/assets/images/sign-in-cafe.webp") center 58% / cover no-repeat;position:relative;min-height:37rem;padding:2.7rem}
+.hero-copy{position:relative;max-width:23rem;color:#402831;text-shadow:0 1px 10px #fff9}
+.hero-copy h2{font-size:clamp(2rem,3.8vw,3.2rem);line-height:1.08;margin:1.2rem 0 .9rem;color:#402831}
+.hero-copy p{max-width:13rem;font-size:.95rem;font-weight:600}
+.hero-brand{color:var(--brand-deep);font-size:1.45rem}
+.sign-in-card{align-self:center;justify-self:center;width:min(100%,25rem);padding:2rem}
+.login-brand{display:block;text-align:center;font-size:2rem;margin:0 0 1rem}
+.sign-in-card form{padding:0;border:0;box-shadow:none;margin:0;display:grid;gap:.95rem}
+.sign-in-card input[type=email],.sign-in-card input[type=password]{width:100%}
+.auth-modes{border:0;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:.35rem;border-bottom:1px solid var(--line)}
+.auth-modes label{position:relative;display:block;cursor:pointer;text-align:center;font-size:.9rem;font-weight:600}
+.auth-modes input{position:absolute;width:1px;height:1px;opacity:0;min-height:0}
+.auth-modes span{display:block;padding:.8rem .45rem;border-bottom:2px solid transparent;color:var(--muted)}
+.auth-modes input:checked+span{color:var(--brand);border-color:var(--brand);background:#fcf6fa}
+.auth-modes input:focus-visible+span{outline:2px solid var(--brand);outline-offset:-2px}
+.auth-heading{text-align:center;margin:.6rem 0 0;font-size:1.65rem}
+.auth-intro{text-align:center;margin:-.55rem 0 .2rem}
+.sign-in-card .actions button,.google-sign-in{width:100%;min-height:46px}
+.auth-divider{display:flex;align-items:center;gap:.6rem;color:var(--muted);font-size:.8rem;margin:1.15rem 0}
+.auth-divider::before,.auth-divider::after{content:"";height:1px;background:var(--line);flex:1}
+
+/* Discoverable date cards and filters. Exact venue is still never rendered here. */
+html[data-screen="discover"] #page-title,html[data-screen="discover"] main>p.fine,html[data-screen="wallet"] #page-title,html[data-screen="wallet"] main>p.fine{text-align:center}
+.discovery-filterbar{background:white;border:1px solid var(--line);border-radius:var(--radius);padding:1rem;margin-bottom:1.1rem;box-shadow:var(--shadow)}
+.discovery-country{display:flex;align-items:center;gap:.35rem;font-size:.83rem;margin:0 0 .6rem}
+#filters{padding:0;margin:0;border:0;box-shadow:none;display:grid;grid-template-columns:minmax(9rem,1fr) minmax(0,2fr) auto;gap:1rem;align-items:end}
+#filters .optional-filters summary{border:1px solid var(--line);border-radius:9px;padding:.55rem .8rem;color:var(--brand);font-weight:600;min-height:42px;background:#fff}
+#filters .optional-filters[open]{grid-column:1/-1}
+#filters .optional-filters[open] .fields{grid-template-columns:repeat(5,minmax(0,1fr));gap:.5rem}
+#filters .optional-filters[open] input,#filters .optional-filters[open] select{width:100%;min-width:0}
+#filters .actions{margin:0}
+#filters .actions button{min-width:8.5rem}
+.discovery-grid,.contacts-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+.discovery-card{display:flex;flex-direction:column;align-items:stretch;margin:0;gap:.5rem}
+.discovery-card-top{display:flex;align-items:center;gap:.7rem}
+.discovery-avatar{width:3rem;height:3rem;flex:0 0 3rem;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--blush);color:var(--brand)}
+.discovery-avatar .thumb{width:100%;height:100%;float:none;margin:0;object-fit:cover}
+.discovery-avatar .thumb:not([src]){visibility:hidden}
+.discovery-host{font-size:.85rem;min-width:0}
+.discovery-host .fine{display:block;font-size:.73rem;line-height:1.2}
+.discovery-host a{font-weight:650;text-decoration:none;color:var(--brand-deep)}
+.discovery-card h3{margin:.35rem 0 .05rem;font-size:1.24rem}
+.date-meta{display:flex;align-items:flex-start;gap:.38rem;font-size:.85rem;color:var(--muted);margin:0}
+.date-meta .ui-icon{margin:.2em 0 0;color:var(--brand)}
+.date-comment{font-size:.87rem;margin:.4rem 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.date-tags{display:flex;flex-wrap:wrap;align-items:flex-start;gap:.12rem}
+.card-open{margin-top:auto;width:100%;border-color:#d6c3cf;background:#fff}
+#more{text-align:center;margin-top:1rem}
+
+/* Profiles: generous main image, thumbnails and a separate details surface. */
+.profile-layout{width:min(100%,61rem)}
+.profile-showcase,.profile-edit-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:1.4rem;align-items:start}
+.profile-media,.profile-info{min-width:0}
+.profile-media .profile-carousel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem;overflow:visible;padding-bottom:.4rem}
+.profile-media .profile-carousel--3 .profile-slide:first-child,.profile-media .profile-carousel--2 .profile-slide:first-child,.profile-media .profile-carousel--1 .profile-slide:first-child{grid-column:1/-1;aspect-ratio:4/3;height:auto;min-height:10rem}
+.profile-media .profile-carousel--2 .profile-slide:nth-child(2){grid-column:1/-1;aspect-ratio:16/9;height:auto}
+.profile-media .profile-slide{height:auto;aspect-ratio:1}
+.profile-media .profile-slide img{min-height:0;position:absolute;inset:0}
+.profile-info .profile-name{text-align:left;margin:.25rem 0 .4rem;font-size:1.85rem}
+.profile-info .profile-details{margin:.9rem 0}
+.profile-info .profile-details div{padding:.55rem 0;font-size:.9rem}
+.profile-back{margin-bottom:.85rem}
+.profile-media .editor-photos h2{margin-top:0}
+.profile-edit-grid .stack-fields{gap:.85rem}
+.profile-layout #profile .actions button[type=submit]{min-width:10rem}
+
+/* Dates: same two tabs, chronological cards and embedded active-date safety controls. */
+html[data-screen="mine"] #page{position:relative}
+.date-list-toolbar{justify-content:flex-end}
+.subtabs{gap:.35rem;border:0;background:#f2e7ee;padding:.25rem;border-radius:12px;max-width:28rem}
+.subtabs a{border:0;border-radius:9px;font-size:.9rem;color:var(--muted);padding:.6rem .85rem}
+.subtabs a[aria-current=page]{background:#fff;color:var(--brand-deep);box-shadow:0 2px 8px #4c213611}
+.date-list{gap:.8rem}
+.date-list .card{padding:1.1rem 1.25rem;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.15rem .9rem;align-items:center}
+.date-list .card h3{grid-column:1;margin:0;font-size:1.25rem}
+.date-list .card p{grid-column:1;margin:.15rem 0;font-size:.9rem}
+.date-list .card button{grid-column:2;grid-row:1/4;min-width:7rem}
+.active-date-card{border:1px solid #c4dace;background:#fff;box-shadow:0 5px 18px #456a5210}
+.active-date-card>h2{color:#285640}
+.active-date-person .chat-avatar{width:3.25rem;height:3.25rem}
+.action-required{border-left:4px solid #b45309}
+.cancel-date button[type=submit]:hover{background:#842323}
+.thread-actions button[type=submit]:hover{background:#075e54}
+
+/* Tokens and contacts use the same visual language without changing payments or privacy. */
+.wallet-balance{background:linear-gradient(115deg,#793653,#4e223d);color:#fff;border-radius:var(--radius);display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.5rem;box-shadow:0 7px 20px #58213a23}
+.wallet-balance strong{font:700 clamp(1.35rem,3vw,1.75rem) Georgia,serif;margin-left:.5rem}
+.wallet-balance .ui-icon{width:1.6rem;height:1.6rem;color:#f5d8ab}
+.wallet-balance p{margin:.5rem 0 0;color:#f1dce8;font-size:.85rem}
+.wallet-mode{background:#f8e4c8;color:#4f2d22;border-radius:30px;padding:.3rem .7rem;font-size:.78rem;font-weight:700}
+.wallet-notice{font-size:.85rem;margin:.8rem 0 1.5rem}
+.wallet-packs{grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem}
+.wallet-pack{padding:1rem;margin:0;display:flex;flex-direction:column;gap:.55rem}
+.wallet-pack h3{margin:0}.pack-price{font-size:1.2rem;color:var(--brand-deep)}
+.wallet-pack .actions{margin-top:auto}.wallet-pack button{width:100%;background:var(--brand);color:white;border-color:var(--brand)}
+.wallet-pack button:hover{background:var(--brand-deep)}
+.wallet-transaction{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:.65rem 0;gap:1rem;font-size:.9rem}
+.wallet-transaction:last-child{border:0}.wallet-transaction .credit{color:#267043}
+.contact-card{text-align:center;display:flex;flex-direction:column;align-items:center;gap:.4rem;margin:0}
+.contact-avatar{position:relative;display:grid;place-items:center;background:var(--blush);color:var(--brand);width:4rem;height:4rem;border-radius:50%;overflow:hidden}
+.contact-avatar .ui-icon{width:2rem;height:2rem}
+.contact-avatar img{position:absolute;inset:0;object-fit:cover;width:100%;height:100%}
+.contact-avatar img:not([src]){display:none}
+.contact-card h2{font-size:1.2rem;margin:.4rem 0}
+.contact-card p{font-size:.86rem;color:var(--muted);margin:0}
+.contact-card>a{display:block;text-decoration:none;border:1px solid var(--line);padding:.55rem 1rem;border-radius:8px;margin-top:.25rem;width:100%;font-weight:600}
+
+@media(max-width:900px){header{gap:1rem;padding-inline:1rem}#nav a{padding:.5rem .65rem}main{padding:1.5rem 1rem 2rem}.discovery-grid,.contacts-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wallet-packs{grid-template-columns:repeat(2,minmax(0,1fr))}#filters .optional-filters[open] .fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){
+ header{display:flex;flex-direction:column;align-items:stretch;gap:.55rem;padding:.6rem .55rem}
+ header .brand{align-self:center;display:inline-flex;margin:0;font-size:1.25rem}
+ #nav{gap:.15rem;justify-content:space-between;overflow:visible}
+ #nav a{flex:1 1 0;min-width:0;flex-direction:column;text-align:center;white-space:normal;gap:.19rem;padding:.45rem .18rem;font-size:.67rem;border-radius:9px;line-height:1.15}
+ #nav a .ui-icon{width:1.2rem;height:1.2rem}
+ .nav-badge{position:absolute;top:.1rem;right:.16rem;margin:0}#nav a{position:relative}
+ main{padding:1.05rem .75rem 2rem}
+ .card,.panel,form{padding:.9rem}
+ .discovery-grid,.contacts-grid{grid-template-columns:1fr}
+ #filters{grid-template-columns:minmax(0,1fr) auto;gap:.5rem}
+ #filters>label{grid-column:1/-1}#filters .actions button{min-width:0}
+ #filters .optional-filters[open] .fields{grid-template-columns:minmax(0,1fr)}
+ .profile-showcase,.profile-edit-grid{grid-template-columns:1fr;gap:1rem}
+ .profile-info .profile-name{font-size:1.6rem}
+ .date-list .card{grid-template-columns:1fr;gap:.25rem}
+ .date-list .card button{grid-row:auto;grid-column:1;margin-top:.5rem}
+ .subtabs{max-width:none}
+ .wallet-balance{padding:1.15rem}.wallet-pack{padding:.8rem}.wallet-packs{gap:.55rem}
+ html[data-screen="login"] main{padding:.7rem;align-content:start}
+ .sign-in-layout{grid-template-columns:1fr;min-height:0;border-radius:15px;box-shadow:var(--shadow)}
+ .sign-in-hero{min-height:14rem;max-height:15rem;background-position:center 67%;padding:.85rem}
+ .hero-copy{max-width:60%;text-shadow:0 0 10px #fffe}
+ .hero-brand{font-size:1rem}
+ .hero-copy h2{font-size:1.45rem;margin:.25rem 0}
+ .hero-copy p{display:none}
+ .sign-in-card{padding:1rem 1.1rem;width:100%}
+ .login-brand{font-size:1.5rem;margin:0 0 .65rem}
+ .auth-heading{font-size:1.4rem}
+}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+
+/* Preserve geometry for the lazy-photo observer; unloaded images stay visually hidden. */
+.contact-avatar img:not([src]),.chat-avatar-image:not([src]){display:block;visibility:hidden}
+.hero-copy h2{font-size:clamp(2rem,3.45vw,2.7rem);margin:.9rem 0 .55rem}
+.hero-copy p{font-size:.85rem;max-width:19rem;margin:.25rem 0}
+@media(max-width:650px){
+ .sign-in-hero{display:grid;grid-template-columns:.92fr 1.08fr;align-items:stretch;background:#eee0d3;min-height:0;max-height:none;padding:0}
+ .sign-in-hero::after{content:"";background:url("/assets/images/sign-in-cafe.webp") center 74% / cover no-repeat;min-height:11.25rem}
+ .hero-copy{max-width:100%;padding:1rem .8rem;text-shadow:none;align-self:center}
+ .hero-copy h2{font-size:1.4rem;line-height:1.14;margin:.45rem 0 0}
+}
