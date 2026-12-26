@@ -4,7 +4,7 @@ const thumbs=(i,attrs)=>'<img alt="" data-profile-image '+attrs+' data-index="'+
 export const profileBadge=on=>on?'<span class="tag" title="At least one profile photo matches a live selfie.">Profile verified</span>':'';
 const photoBadge=on=>on?'<span class="tag" data-photo-verified>Photo verified</span>':'';
 export function profileGallery(indexes,attrs=()=>'',title='Profile',verified=[]){
- return indexes.length?'<div class="profile-carousel" aria-label="'+title+' photos">'+indexes.map(i=>
+ return indexes.length?'<div class="profile-carousel profile-carousel--'+indexes.length+'" aria-label="'+title+' photos">'+indexes.map(i=>
   '<button class="profile-slide" type="button" data-open-photo aria-label="Enlarge photo '+(i+1)+'">'+thumbs(i,attrs(i))+photoBadge(verified[i])+'</button>').join('')+'</div>':
   '<p class="fine">No photos uploaded.</p>';
 }
@@ -15,7 +15,7 @@ export function profileEditorPhotos(saved,verified=[],canVerify=false){
  '<input type="file" name="photo'+i+'" accept="'+mediaTypes+'"></label><button type="button" data-remove-photo'+(saved[i]?'':' hidden')+'>Remove</button>'+photoBadge(saved[i]&&verified[i])+(saved[i]&&canVerify&&!verified[i]?'<button type="button" data-verify-photo="'+i+'">Verify photo</button>':'')+'<label class="main-photo-choice"'+(saved[i]?'':' hidden')+'><input type="radio" name="mainPhoto" value="'+i+'"'+(i===0?' checked':'')+'> '+(i===0?'Main photo':'Make main photo')+'</label><input name="removePhoto'+i+'" type="hidden" value=""></div>').join('')+'</div></section>';
 }
 export function profileRows(p,E,labels={}){
- const rows=Object.entries({gender:'Gender',height:'Height',education:'Education',occupation:'Occupation',religion:'Religion',datingPreference:'Dating preference',country:'Country',city:'City',aboutMe:'About',...labels});
+ const rows=Object.entries({age:'Age this year',gender:'Gender',height:'Height',education:'Education',occupation:'Occupation',religion:'Religion',datingPreference:'Dating preference',country:'Country',city:'City',aboutMe:'About',...labels});
  const display=(k,v)=>k==='height'?v+' cm':k==='country'?({MY:'Malaysia',SG:'Singapore'}[v]??v):k==='gender'?({Man:'Male',Woman:'Female'}[v]??v):v;
  return '<dl class="profile-details">'+rows.filter(([k])=>p[k]!==null&&p[k]!==undefined&&p[k]!=='').map(([k,label])=>'<div><dt>'+E(label)+'</dt><dd>'+E(display(k,p[k]))+'</dd></div>').join('')+'</dl>';
 }

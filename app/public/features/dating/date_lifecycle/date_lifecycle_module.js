@@ -60,9 +60,9 @@ export async function renderGuestProfile({view,ctx,state,user,filter,call,curren
  let html='';
 
    const p=await call('getApplicantProfile',{dateId:ctx.date.dateId,guestId:ctx.guestId});
-   html='<h1>Profile</h1><div class="original-layout"><section class="panel">'+btn('backToProfiles','Back to date')+
+   html='<h1>Profile</h1><div class="original-layout profile-layout"><div class="profile-back">'+btn('backToProfiles','Back to date')+'</div><section class="panel profile-showcase"><div class="profile-media">'+
     profileGallery(p.photos.map((_,i)=>i),()=> 'data-guest="'+E(ctx.guestId)+'" data-date-photo="'+E(ctx.date.dateId)+'"','Applicant',p.photoVerified)+
-    profileVideoMarkup(E,{uid:ctx.guestId})+'<h2 class="profile-name">'+E(p.displayName)+'</h2>'+profileBadge(p.profileVerified)+profileRows(p,E)+
-    connectionActions(ui,{dateId:ctx.date.dateId,guestId:ctx.guestId})+'<div class="actions">'+btn('reportProfile','Report profile')+'</div></section></div>';
+    profileVideoMarkup(E,{uid:ctx.guestId})+'</div><div class="profile-info"><h2 class="profile-name">'+E(p.displayName)+'</h2>'+profileBadge(p.profileVerified)+profileRows(p,E)+
+    connectionActions(ui,{dateId:ctx.date.dateId,guestId:ctx.guestId})+'<div class="actions">'+btn('reportProfile','Report profile')+'</div></div></section></div>';
  return html;
 }

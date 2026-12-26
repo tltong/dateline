@@ -6,8 +6,8 @@ function badgeView(photos=[],verified={}){
  const photoVerified=photos.map(p=>Object.hasOwn(verified,p)&&Number.isFinite(verified[p]));
  return {photoVerified,profileVerified:photoVerified.includes(true)};
 }
-const publicProfile=p=>{
- const {verifiedPhotos,photos=[],...fields}=p;
- return {...fields,...badgeView(photos,verifiedPhotos),photos:photos.map((_,i)=>i)};
+const publicProfile=(p,age=null)=>{
+ const {verifiedPhotos,photos=[],birthYear,fullName,age:storedAge,...fields}=p;
+ return {...fields,...(Number.isInteger(age)?{age}:{}),...badgeView(photos,verifiedPhotos),photos:photos.map((_,i)=>i)};
 };
 module.exports={verificationPath,currentBadges,badgeView,publicProfile};
