@@ -1,6 +1,6 @@
 'use strict';
 const {id,need,str}=require('../../../../shared/errors');
-const {accounts,drafts,eligible,profiles,requireEligible}=require('../../../accounts/onboarding/onboarding_module');
+const {accounts,drafts,eligible,calendarAge,profiles,requireEligible}=require('../../../accounts/onboarding/onboarding_module');
 const {badgeView,publicProfile}=require('../../../accounts/photo_verification/verification_records');
 const {blocked}=require('../../../safety/safety_module');
 const {publicArea}=require('../../date_objects/domain/location_privacy');
@@ -35,7 +35,7 @@ function feature(store,clock){
    const profile=await store.get(profiles(v.hostUid));
    need(profile&&!profile.hidden,'not-found','Date unavailable.');
    return {...P.visible(v,d,hostCard(profile),(await store.get(P.pair(d,u)))?.status??null),
-     profile:publicProfile(profile)};
+     profile:publicProfile(profile,calendarAge(await store.get(accounts(v.hostUid)),now))};
  }
  return {viewable,discoveryContext,getDiscoverableDate,
    async listDiscoverableDates(u,x){
@@ -85,8 +85,8 @@ function feature(store,clock){
      const {a,gender,windows,preference}=await discoveryContext(u,date?.startsAt??now,date?.startsAt??now);
      const related=date&&await store.get(P.pair(dateId,u));
      need(related&&!await blocked(store,u,date.hostUid)||await viewable(u,date,now,a,gender,windows,preference),'not-found','Profile unavailable.');
-     const p=await store.get(profiles(date.hostUid));need(p&&!p.hidden&&eligible(await store.get(accounts(date.hostUid)),now),'not-found','Profile unavailable.');
-     return publicProfile(p);
+     const [p,host]=await Promise.all([store.get(profiles(date.hostUid)),store.get(accounts(date.hostUid))]);need(p&&!p.hidden&&eligible(host,now),'not-found','Profile unavailable.');
+     return publicProfile(p,calendarAge(host,now));
    },
  };
 }

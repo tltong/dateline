@@ -69,8 +69,11 @@ test('discovery redacts venue and private profile fields, keeps own applied badg
  const [v]=(await h.browse()).dates;
  assert.equal(v.dateId,d);assert.equal(v.placeId,undefined);assert.equal(v.host.displayName,'host');
  const p=await h.discovery.getDiscoveryHostProfile('guest',{dateId:d});
- assert.equal(p.fullName,undefined);assert.equal(p.birthYear,undefined);
+ assert.equal(p.fullName,undefined);assert.equal(p.birthYear,undefined);assert.equal(p.age,36);
+ const preview=await h.discovery.getDiscoverableDate('guest',{dateId:d});assert.equal(preview.profile.age,36);assert.equal(preview.profile.birthYear,undefined);assert.equal(preview.host.age,undefined);
+ assert.equal((await h.a.getMyOnboarding('host')).age,36);
  await h.run('applyForDate','guest',d);
+ const applicant=await h.dates.getApplicantProfile('host',{dateId:d,guestId:'guest'});assert.equal(applicant.age,36);assert.equal(applicant.birthYear,undefined);assert.equal(applicant.fullName,undefined);
  assert.equal((await h.browse()).dates[0].status,'applied');
  await h.run('acceptApplicant','host',d,{guestId:'guest'});
  assert.deepEqual((await h.browse('guest2')).dates,[]);
@@ -588,7 +591,7 @@ test('Favorites are private, authorized through a profile, and removed when bloc
  await use('guest','setFavorite',{...context,favorite:true});
  assert.equal((await use('guest','status',context)).favorite,true);
  assert.equal((await use('guest','getFavorite',saved)).displayName,'host');
- assert.equal((await use('guest','getFavorite',saved)).fullName,undefined);
+ const favorite=await use('guest','getFavorite',saved);assert.equal(favorite.age,36);assert.equal(favorite.birthYear,undefined);assert.equal(favorite.fullName,undefined);
  assert.equal((await use('guest','favoritePhoto',{...saved,index:0})).type,'image/png');
  assert.deepEqual((await use('guest2','listFavorites')).items,[]);
  await use('guest','setFavorite',{...saved,favorite:false});
@@ -640,4 +643,12 @@ test('action badge remains after reading notifications and clears after action',
 test('private thread persists status with no note; only confirmed pair can post once',async()=>{
  const h=await setup(),d=await h.create();await h.run('applyForDate','guest',d);await h.run('applyForDate','guest2',d);await h.run('acceptApplicant','host',d,{guestId:'guest'});await h.run('confirmDate','guest',d);h.at(T+4*H);await h.events.advanceDueDate(d);
  const thread=await h.chat.listDateMessages('guest',{dateId:d,guestId:'guest'});assert.deepEqual(new Set(thread.messages.map(m=>m.type)),new Set(['apply','accept','confirm','completed']));assert.equal(thread.people.length,2);assert.equal(thread.canPost,true);await assert.rejects(h.chat.listDateMessages('guest2',{dateId:d,guestId:'guest'}),{code:'not-found'});assert.equal((await h.chat.listDateMessages('guest2',{dateId:d,guestId:'guest2'})).canPost,false);await h.chat.postCompletedDateEntry('guest',{dateId:d,guestId:'guest',text:'Thank you'});assert.equal((await h.chat.listDateMessages('guest',{dateId:d,guestId:'guest'})).canPost,false);assert.equal((await h.chat.listDateMessages('host',{dateId:d,guestId:'guest'})).canPost,true);
+});
+
+test('calendar age is derived at Malaysia year boundaries, without using private full date',()=>{
+ const a={birthYear:1990,status:'active'};
+ assert.equal(Accounts.calendarAge(a,Date.parse('2026-12-31T15:59:59Z')),36);
+ assert.equal(Accounts.calendarAge(a,Date.parse('2026-12-31T16:00:00Z')),37);
+ assert.equal(Accounts.calendarAge({birthYear:2015,status:'active'},T),null);
+ assert.equal(Accounts.calendarAge({birthYear:1990,status:'deleted'},T),null);
 });

@@ -19,7 +19,7 @@ function feature({store,media,clock,discovery}){
  async function shown(t,u,v,requireSaved){
   const [a,p,hidden,saved]=await Promise.all([t.get(A.accounts(v)),t.get(A.profiles(v)),blocked(t,u,v),t.get(favoritePath(u,v))]);
   need(u!==v&&A.eligible(a,clock())&&a.complete===true&&p&&!p.hidden&&!hidden&&(!requireSaved||saved),'not-found',unavailable);
-  return {p,saved};
+  return {p,saved,a};
  }
  async function fromContext(u,x){
   if(x.targetUid)return x.targetUid;
@@ -66,7 +66,7 @@ function feature({store,media,clock,discovery}){
    return {items:items.filter(Boolean),next:rows.length===limit?rows.at(-1).id:null};
   }),
   'profileConnections.getFavorite':op(x=>{clean(x,['targetUid']);return {targetUid:id(x.targetUid)};},async(u,{targetUid})=>{
-   const {p}=await shown(store,u,targetUid,true);return publicProfile(p);
+   const {p,a}=await shown(store,u,targetUid,true);return publicProfile(p,A.calendarAge(a,clock()));
   }),
   'profileConnections.favoritePhoto':op(x=>{
    clean(x,['targetUid','index']);need(Number.isInteger(x.index)&&x.index>=0&&x.index<3,'invalid-argument','Invalid photo.');
