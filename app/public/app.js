@@ -1,3 +1,4 @@
+import {icon} from './utils/ui/icons.js';
 import {connectionCall,connectionContext,loadConnectionActions,renderConnections,renderConnectionProfile} from './features/accounts/profile_management/profile_connections_module.js';
 import {prepareProfilePhoto} from './features/accounts/profile_management/components/photo_upload.js';
 import {attachPhotoVerification} from './features/accounts/photo_verification/verification_ui.js';
@@ -44,15 +45,18 @@ const tag=t=>t?'<span class="tag">'+E(t)+'</span>':'';
 const card=(d,action)=>{
  const profileUrl=action==='datePreview'?E(pageHref('hostProfile',{dateId:d.dateId})):null;
  const portrait=d.host?.photo?thumb(d.dateId):'';
- const picture=portrait?(profileUrl?'<a href="'+profileUrl+'" aria-label="View profile of '+E(d.host.displayName)+'">'+portrait+'</a>':portrait)+(d.host.mainPhotoVerified?tag('Photo verified'):''):'';
+ const picture=portrait?(profileUrl?'<a class="discovery-avatar" href="'+profileUrl+'" aria-label="View profile of '+E(d.host.displayName)+'">'+portrait+'</a>':portrait):'<span class="discovery-avatar avatar-placeholder">'+icon('person')+'</span>';
  const name=profileUrl?'<a href="'+profileUrl+'">'+E(d.host?.displayName||'View host profile')+'</a>':E(d.host?.displayName||'');
- return '<article class="card">'+picture+'<h3>'+E(d.customDateType||d.dateType)+'</h3><p>'+E(fmt(d.startsAt,d.timeZone))+(d.area?' · '+E(d.area)+(d.city?', '+E(d.city):''):'')+'</p><p>'+name+' '+profileBadge(d.host?.profileVerified)+tag(d.whoPays)+tag(d.prestige)+tag(d.openTo)+tag(d.status||d.state)+'</p>'+(d.comment?'<p>'+E(d.comment)+'</p>':'')+btn(action,'Open date','data-id="'+E(d.dateId)+'"')+'</article>';
+ return '<article class="card discovery-card"><div class="discovery-card-top">'+picture+'<div class="discovery-host"><span class="fine">Hosted by</span><div>'+name+' '+profileBadge(d.host?.profileVerified)+'</div></div></div><h3>'+E(d.customDateType||d.dateType)+'</h3>'+
+  '<p class="date-meta">'+icon('calendar')+E(fmt(d.startsAt,d.timeZone))+'</p>'+
+  (d.area?'<p class="date-meta approximate-area" title="Approximate area; exact venue is shared only after confirmation">'+icon('pin')+'Near '+E(d.area)+(d.city?', '+E(d.city):'')+'</p>':'')+
+  '<div class="date-tags">'+tag(d.whoPays)+tag(d.prestige)+tag(d.openTo)+tag(d.status||d.state)+(d.host?.mainPhotoVerified?tag('Photo verified'):'')+'</div>'+(d.comment?'<p class="date-comment">'+E(d.comment)+'</p>':'')+btn(action,'Open date','class="card-open" data-id="'+E(d.dateId)+'"')+'</article>';
 };
 function setNav(){
  if(!user){nav.replaceChildren();return;}
- const links=[['discover','Discovery'],['mine','Dates'],['wallet','Tokens'],['profile','Profile'],['favorites','My Contacts']];
+ const links=[['discover','Discovery','search'],['mine','Dates','calendar'],['wallet','Tokens','coin'],['profile','Profile','person'],['favorites','My Contacts','people']];
  const groups={discover:['discover','datePreview','hostProfile'],mine:['mine','newDate','editDate','dateDetail','guestProfile','applications','invites','chat','safetyDashboard','inbox'],wallet:['wallet'],profile:['profile','deleteConfirm'],favorites:['favorites','blockedContacts','favoriteProfile','blockConfirm']};
- nav.innerHTML=links.map(([a,b])=>a==='out'?btn(a,b):'<a data-page="'+E(a)+'" href="'+E(pageHref(a))+'"'+(groups[a]?.includes(view)?' aria-current="page"':'')+'>'+E(b)+'</a>').join('');
+ nav.innerHTML=links.map(([a,b,i])=>a==='out'?btn(a,b):'<a data-page="'+E(a)+'" href="'+E(pageHref(a))+'"'+(groups[a]?.includes(view)?' aria-current="page"':'')+'>'+icon(i)+'<span>'+E(b)+'</span></a>').join('');
  if(state?.eligible)call('countUnreadNotifications').then(r=>{const x=nav.querySelector('[data-page="mine"]');if(x){x.querySelector('.nav-badge')?.remove();const count=r.attentionCount??r.count;if(count){const badge=document.createElement('span');badge.className='nav-badge';badge.textContent=count>100?'100+':count;badge.setAttribute('aria-label',count+' dates need attention');x.append(badge);}}}).catch(()=>{});
 }
 function screen(v,x={}){
@@ -77,9 +81,9 @@ function show(markup){
 }
 function photo(target,asset){if(target&&asset?.data&&['image/jpeg','image/png','image/webp'].includes(asset.type))target.src='data:'+asset.type+';base64,'+asset.data;}
 function loadThumbs(){
- const pending=[...root.querySelectorAll('[data-date-photo]:not([data-profile-image])')];
+ const pending=[...root.querySelectorAll('[data-date-photo]:not([data-profile-image]),[data-contact-photo]')];
  const observer=new IntersectionObserver(entries=>{
-  for(const row of entries)if(row.isIntersecting){const img=row.target;observer.unobserve(img);call('getDateProfilePhoto',{dateId:img.dataset.datePhoto,index:Number(img.dataset.index??0),...(img.dataset.guest?{guestId:img.dataset.guest}:{})}).then(r=>photo(img,r)).catch(()=>img.remove());}
+  for(const row of entries)if(row.isIntersecting){const img=row.target;observer.unobserve(img);(img.dataset.contactPhoto?connectionCall(call,'favoritePhoto',{targetUid:img.dataset.contactPhoto,index:0}):call('getDateProfilePhoto',{dateId:img.dataset.datePhoto,index:Number(img.dataset.index??0),...(img.dataset.guest?{guestId:img.dataset.guest}:{})})).then(r=>photo(img,r)).catch(()=>img.remove());}
  });
  for(const img of pending)observer.observe(img);
 }
@@ -113,7 +117,7 @@ async function render(){
  if(!user){
   if(view!=='login'){rememberDestination();replace('login');return;}
   const login=document.querySelector('#sign-in-form');
-  if(login)root.replaceChildren(login.content.cloneNode(true));
+  if(login){root.replaceChildren(login.content.cloneNode(true));const auth=root.querySelector('#auth');auth?.addEventListener('change',e=>{if(e.target.name!=='mode')return;const registering=e.target.value==='register';auth.querySelector('.auth-heading').textContent=registering?'Create your account':'Welcome back';auth.querySelector('.auth-intro').textContent=registering?'Start with your email and a password.':'Enter your details to continue.';auth.elements.password.autocomplete=registering?'new-password':'current-password';});}
   return;
  }
  if(!state?.eligible&&!['profile','deleteConfirm'].includes(view)){replace('profile');return;}

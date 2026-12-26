@@ -1,15 +1,11 @@
 {
-  "mode": "release",
+  "mode": "verify",
   "functions": [
     "getMyOnboarding",
-    "initializeAccount",
-    "updateBirthYear",
-    "saveProfileDraft",
-    "updateMyProfile",
-    "getDiscoverableDate",
-    "getDiscoveryHostProfile",
-    "getApplicantProfile",
+    "getMyPaymentStatus",
+    "stripeWebhook",
+    "advanceDateLifecycle",
     "datelineApi"
   ],
-  "request": "User-approved profile calendar age; deploy compatible backend before the visual overhaul."
+  "request": "Default to verification; a release requires an explicit request on main"
 }
