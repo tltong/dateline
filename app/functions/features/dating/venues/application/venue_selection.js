@@ -41,11 +41,11 @@ function feature(store,clock,client=createPlacesClient()){
      if(kind==='area')return {placeId,...areaResult(p,country)};
      return {placeId,venue:p.displayName?.text??'',address:p.formattedAddress??'',city:cityOf(p,country),suggestedArea:suggestedArea(p,country),country,timeZone:zone[country]};
    },
-   resolveVenueForDate:async(u,{placeId,area,areaPlaceId})=>{
+   resolveVenueForDate:async(u,{placeId,area,areaPlaceId,manualArea})=>{
      const country=await profileCountry(u);
      const venue=await details(placeId,country,venueMask+(areaPlaceId?',location':''));
      const candidate=areaPlaceId?await details(areaPlaceId,country,areaMask):null;
-     return {placeId,country,timeZone:zone[country],...resolveArea({venue,candidate,country,area}),venueTerms:venueTerms(venue)};
+     return {placeId,country,timeZone:zone[country],...resolveArea({venue,candidate,country,area,manualArea:manualArea===true}),venueTerms:venueTerms(venue)};
    },
    // The date feature authorizes this lookup before calling it.
    venueForGuest:async placeId=>{

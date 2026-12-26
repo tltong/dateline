@@ -25,7 +25,7 @@ function feature(store,places,media,life,clock,discovery=require('../../date_dis
      [await store.get(accounts(u)),await store.get(accounts(v.hostUid))].every(a=>eligible(a,clock()))&&
      !await blocked(store,u,v.hostUid);
  }
- async function userDate(u,d,own=false){
+ async function userDate(u,d,own=false,summary=false){
    const {v,host,p}=await authorized(store,u,d,own);
    const data={...P.visible(v,d,await hostInfo(u,v),p?.status??null),hostUid:v.hostUid, state:v.state,locked:v.locked,
      cutoff:P.cutoff(v),selectedGuest:host?v.selectedGuest:null,viewerIsHost:host,applicationCount:host?v.applicationCount:undefined};
@@ -33,7 +33,7 @@ function feature(store,places,media,life,clock,discovery=require('../../date_dis
    if(host){data.comment=v.comment;data.customDateType=v.customDateType;data.areaPlaceId=v.areaPlaceId??'';}
    if(!host&&!data.area)data.city='';
    // Gate exact venue and the private note before any provider lookup.
-   if(host||await venueAllowed(u,v,p)){
+   if(!summary&&(host||await venueAllowed(u,v,p))){
      let venue;
      try{venue=await places.venueForGuest(v.placeId);}catch{venue=null;}
      // A cancellation or block may have occurred while Google was responding.
@@ -50,17 +50,17 @@ function feature(store,places,media,life,clock,discovery=require('../../date_dis
    const p=await store.get(profiles(u));
    need(p?.country===d.country,'invalid-argument','Use your profile country.');
    const areaPlaceId=optional(input.areaPlaceId,300);
-   const place=await places.resolveVenueForDate(u,{placeId:d.placeId,area:d.area,areaPlaceId});
+   const place=await places.resolveVenueForDate(u,{placeId:d.placeId,area:d.area,areaPlaceId,manualArea:input.manualArea===true});
    need(place.placeId===d.placeId&&place.country===d.country,'invalid-argument','The venue does not match the country.');
    if(place.timeZone)need(place.timeZone===d.timeZone,'invalid-argument','Use the venue time zone.');
    checkPublicCopy(d,place.venueTerms??[]);
    return {...d,city:place.city,cityKey:P.cityKey(d.country,place.city),area:place.area,areaPlaceId,areaReviewed:true};
  }
- async function listRefs(u,kind,before){
+ async function listRefs(u,kind,before,summary=false){
    const rows=await store.list(kind==='host'?P.hostDates(u):P.related(u),{
      order:[['__name__','asc']],...(before?{after:[id(before)]}:{}),limit:25});
    const dates=[];
-   for(const row of rows){try{dates.push(await userDate(u,row.id,kind==='host'));}catch(e){if(e.code!=='not-found')throw e;}}
+   dates.push(...(await Promise.all(rows.map(async row=>{try{return await userDate(u,row.id,kind==='host',summary);}catch(e){if(e.code!=='not-found')throw e;return null;}}))).filter(Boolean));
    return {dates,next:rows.length===25?rows.at(-1).id:null};
  }
  return {
@@ -68,6 +68,7 @@ function feature(store,places,media,life,clock,discovery=require('../../date_dis
      requireComplete(await store.get(accounts(u)),clock());
      const rid=id(requestId),command='dateCreates/'+u+'/requests/'+rid;
      const existing=await store.get(command);if(existing)return {dateId:existing.dateId};
+     need(P.NEW_TYPES.includes(date.dateType),'invalid-argument','Choose an available date type.');
      const d=await resolve(u,date),dateId=id(crypto.randomUUID());
      return store.atomic(async t=>{
        requireComplete(await t.get(accounts(u)),clock());
@@ -80,17 +81,17 @@ function feature(store,places,media,life,clock,discovery=require('../../date_dis
    },
    getMyDate:(u,{dateId})=>userDate(u,id(dateId),true),
    getMyRelatedDate:(u,{dateId})=>userDate(u,id(dateId)),
-   listMyDates:(u,{before})=>listRefs(u,'host',before),
-   listMyInteractions:(u,{before})=>listRefs(u,'guest',before),
+   listMyDates:(u,{before,summary})=>listRefs(u,'host',before,summary===true),
+   listMyInteractions:(u,{before,summary})=>listRefs(u,'guest',before,summary===true),
    async listDateApplicants(u,{dateId,before}){
       const {v}=await authorized(store,u,id(dateId),true);
       const rows=await store.list(P.pairs(dateId),{order:[['__name__','asc']],...(before?{after:[id(before)]}:{}),limit:50});
       const items=[];
       for(const r of rows){
-        if(await blocked(store,u,r.id))continue;
+        const isBlocked=await blocked(store,u,r.id);if(isBlocked&&(!P.terminal(v.state)||r.id!==v.selectedGuest))continue;
         const profile=await store.get(profiles(r.id));
         const status=['confirmed','completed','cancelled'].includes(v.state)&&v.selectedGuest!==r.id&&r.data.status==='applied'?'closed':r.data.status;
-        items.push({guestId:r.id,status,displayName:profile?.displayName??'Deleted account'});
+        items.push({guestId:r.id,status,displayName:isBlocked||profile?.hidden?'Profile unavailable':profile?.displayName??'Deleted account',photo:!isBlocked&&!!profile?.photos?.[0]&&!profile?.hidden,profileAvailable:!isBlocked&&!!profile&&!profile.hidden});
       }
       return {items,next:rows.length===50?rows.at(-1).id:null};
    },
@@ -108,6 +109,7 @@ function feature(store,places,media,life,clock,discovery=require('../../date_dis
        requireComplete(await t.get(accounts(u)),clock());
        const {v}=await authorized(t,u,d,true);
        need(P.isOpen(v)&&!v.locked&&clock()<P.cutoff(v),'failed-precondition','This date is locked for editing.');
+       need(P.NEW_TYPES.includes(fields.dateType)||fields.dateType===v.dateType,'invalid-argument','Choose an available date type.');
        t.set(P.datePath(d),{...v,...fields,updatedAt:clock(),dueAt:P.cutoff(fields)});return {ok:true};
      });
    },
@@ -119,9 +121,9 @@ function feature(store,places,media,life,clock,discovery=require('../../date_dis
      if(guestId){
        target=id(guestId);need(v.hostUid===u&&await store.get(P.pair(d,target))&&!await blocked(store,u,target),'not-found','Photo unavailable.');
      }else if(v.hostUid!==u) {
-       const {a,gender,windows}=await discoveryContext(u,v.startsAt,v.startsAt);
+       const {a,gender,windows,preference}=await discoveryContext(u,v.startsAt,v.startsAt);
        const relationship=await store.get(P.pair(d,u));
-       const allowed=relationship&&!await blocked(store,u,v.hostUid)||await viewable(u,v,now,a,gender,windows);
+       const allowed=relationship&&!await blocked(store,u,v.hostUid)||await viewable(u,v,now,a,gender,windows,preference);
        need(allowed,'not-found','Photo unavailable.');
      }
      const p=await store.get(profiles(target));need(p&&!p.hidden&&p.photos?.[index],'not-found','Photo unavailable.');

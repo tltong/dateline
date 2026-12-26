@@ -1,7 +1,7 @@
 'use strict';
 const {need,id,str,optional}=require('../../../../shared/errors');
-const form=['fullName','displayName','gender','country','city'];
-const opts=['education','occupation','religion','datingPreference','aboutMe'];
+const form=['displayName','gender','country','city'];
+const opts=['fullName','education','occupation','religion','datingPreference','aboutMe'];
 const {accounts,drafts,profiles}=require('../infrastructure/onboarding_repository');
 const {verificationPath,currentBadges,badgeView}=require('../../photo_verification/verification_records');
 const supportedCountry=v=>v==='MY'||v==='SG';
@@ -14,7 +14,7 @@ function requireComplete(a,now){requireEligible(a,now);need(a.complete===true,'f
 function normalize(x={}) {
   need(x&&typeof x==='object'&&!Array.isArray(x),'invalid-argument','Expected profile fields.');
   const y={};
-  for(const key of [...form,...opts])y[key]=optional(x[key],key==='aboutMe'?1500:120);
+  for(const key of [...form,...opts])y[key]=optional(key==='displayName'?(x.name??x.displayName):x[key],key==='aboutMe'?1500:120);
   y.country=y.country.toUpperCase();
   if(y.gender)need(['Man','Woman','Other'].includes(y.gender),'invalid-argument','Invalid gender.');
   y.height=x.height==null||x.height===''?null:Number(x.height);
@@ -63,7 +63,7 @@ function feature(store,media,clock,verificationEnabled=()=>false) {
    saveProfileDraft:(u,{profile})=>store.atomic(async t=>{
      const a=requireEligible(await t.get(accounts(u)),clock());
      need(!a.complete,'failed-precondition','Use profile editing instead.');
-     const f=normalize(profile);checkCountry(f);const v=await reconcile(t,u,f.photos);t.set(drafts(u),f);return view(u,a,f,v);
+     const f=normalize(profile);if(profile.name!==undefined) f.fullName=(await t.get(drafts(u)))?.fullName??'';checkCountry(f);const v=await reconcile(t,u,f.photos);t.set(drafts(u),f);return view(u,a,f,v);
    }),
    completeProfile:async (u)=>{
      const first=normalize(await store.get(drafts(u))??{});
@@ -83,6 +83,7 @@ function feature(store,media,clock,verificationEnabled=()=>false) {
      await verifyPhotos(u,f);
      return store.atomic(async t=>{
        const a=requireComplete(await t.get(accounts(u)),clock()),p=await t.get(profiles(u));
+       if(profile.name!==undefined) f.fullName=(await t.get(drafts(u)))?.fullName??'';
        const v=await reconcile(t,u,f.photos);t.set(drafts(u),f);
        t.set(profiles(u),{...publicFields(f),...(p?.hidden?{hidden:true}:{}),...(v?{verifiedPhotos:v.verified}:{})});return view(u,a,f,v);
      });

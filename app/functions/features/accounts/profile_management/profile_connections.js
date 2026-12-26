@@ -29,8 +29,9 @@ function feature({store,media,clock,discovery}){
    return x.guestId;
   }
   const date=await store.get(P.datePath(x.dateId)),now=clock();
-  const {a,gender,windows}=await discovery.discoveryContext(u,date?.startsAt??now,date?.startsAt??now);
-  need(await discovery.viewable(u,date,now,a,gender,windows),'not-found',unavailable);
+  const {a,gender,windows,preference}=await discovery.discoveryContext(u,date?.startsAt??now,date?.startsAt??now);
+  const related=date&&await store.get(P.pair(x.dateId,u));
+  need(related&&!await blocked(store,u,date.hostUid)||await discovery.viewable(u,date,now,a,gender,windows,preference),'not-found',unavailable);
   return date.hostUid;
  }
  const op=(parse,run)=>({policy:'active-account',parse,async run(x,{uid}){
@@ -59,7 +60,7 @@ function feature({store,media,clock,discovery}){
   'profileConnections.listFavorites':op(x=>{clean(x,['after']);return {after:deid(x.after)};},async(u,x)=>{
    const limit=25, rows=await store.list(collection(u),{order:[['__name__','asc']],limit,...(x.after?{after:[x.after]}:{})});
    const items=await Promise.all(rows.map(async row=>{
-    try{const {p}=await shown(store,u,row.id,true);return {targetUid:row.id,displayName:p.displayName,city:p.city??null};}
+    try{const {p}=await shown(store,u,row.id,true);return {targetUid:row.id,displayName:p.displayName,city:p.city??null,gender:p.gender??null};}
     catch(e){if(e.code!=='not-found')throw e;return null;}
    }));
    return {items:items.filter(Boolean),next:rows.length===limit?rows.at(-1).id:null};

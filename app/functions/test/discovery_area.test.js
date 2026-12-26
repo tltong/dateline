@@ -39,3 +39,8 @@ test('fallback autocomplete is restricted to area types and host country',async(
  }});
  assert.deepEqual(await p.searchVenues('host',{input:'Queenstown',sessionToken:'sample',kind:'area'}),[]);
 });
+test('manual broad area allowed but exact venue, city and address denied',()=>{
+ assert.deepEqual(resolveArea({venue,country:'MY',area:'Imbi',manualArea:true}),{area:'Imbi',city:'Kuala Lumpur'});
+ assert.deepEqual(resolveArea({venue:{...venue,addressComponents:[my,kl]},country:'MY',area:'Imbi',manualArea:true}),{area:'Imbi',city:'Kuala Lumpur'});
+ for(const area of ['Kuala Lumpur','Secret Coffee','Example Plaza','12 Jalan Example','https://example.com',''])assert.throws(()=>resolveArea({venue,country:'MY',area,manualArea:true}),{code:'invalid-argument'});
+});

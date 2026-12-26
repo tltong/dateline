@@ -133,7 +133,7 @@ test('block cancels upcoming confirmed date, credits counterpart, preserves priv
  await h.run('acceptApplicant','host',d,{guestId:'guest'});await h.run('confirmDate','guest',d);
  await h.safety.blockUser('guest',{targetUid:'host',confirmed:true});
  assert.equal((await h.db.get(P.datePath(d))).state,'cancelled');assert.equal(await h.bal('host'),3);
- assert.equal((await h.chat.listDateMessages('guest',{dateId:d,guestId:'guest'})).messages.length,1);
+ const history=(await h.chat.listDateMessages('guest',{dateId:d,guestId:'guest'})).messages;assert.deepEqual(new Set(history.map(m=>m.type)),new Set(['apply','accept','confirm','cancel']));assert.ok(history.some(m=>m.text==='Allowed action note'));
  await assert.rejects(h.chat.listDateMessages('guest2',{dateId:d,guestId:'guest'}),{code:'not-found'});
 });
 test('account deletion credits counterpart, closes wallet and strips dating profile',async()=>{
@@ -405,7 +405,7 @@ test('venue privacy applies to related lists, confirmed history and cancellation
  await h.run('acceptApplicant','host',d,{guestId:'guest',message:'See you soon.'});
  assertRedacted((await h.dates.listMyInteractions('guest',{})).dates[0]);
  const t=await h.chat.listDateMessages('guest',{dateId:d,guestId:'guest'});
- assert.equal(t.messages[0].text,'See you soon.');
+ assert.equal(t.messages.find(m=>m.type==='accept').text,'See you soon.');
  assert.ok(!JSON.stringify(t).includes('Blue entrance.'));
  await h.run('confirmDate','guest',d);
  assert.equal((await h.dates.listMyInteractions('guest',{})).dates[0].locationNote,'Blue entrance.');
@@ -559,4 +559,35 @@ test('Favorites are private, authorized through a profile, and removed when bloc
  await h.safety.unblockUser('host',{targetUid:'guest'});
  assert.deepEqual((await use('host','listFavorites')).items,[]);
  assert.equal((await h.db.get(P.datePath(d))).state,'cancelled');
+});
+test('city list uses profile country, dating preference and blocking',async()=>{
+ const h=await setup(),d=await h.create('host');await h.create('host2');
+ await h.a.updateMyProfile('guest',{profile:{name:'Guest',gender:'Woman',country:'MY',city:'KL',datingPreference:'Men',photos:PHOTOS}});
+ const r=await h.discovery.listDiscoverableDates('guest',{country:'SG',city:''});assert.deepEqual(r.cities,['KL']);assert.deepEqual(r.dates,[]);
+ assert.deepEqual((await h.browse('guest',{country:'SG'})).dates.map(x=>x.dateId),[d]);
+ await h.safety.blockUser('guest',{targetUid:'host',confirmed:true});
+ assert.deepEqual((await h.discovery.listDiscoverableDates('guest',{country:'MY',city:''})).cities,[]);
+});
+test('single name preserves legacy private name and reorders photo IDs',async()=>{
+ const h=await setup(),before=(await h.a.getMyOnboarding('host')).draft,reordered=[PHOTOS[2],PHOTOS[0],PHOTOS[1]];
+ await h.a.updateMyProfile('host',{profile:{name:'New name',gender:'Man',country:'MY',city:'KL',photos:reordered}});
+ const after=(await h.a.getMyOnboarding('host')).draft;assert.equal(after.fullName,before.fullName);assert.equal(after.displayName,'New name');assert.deepEqual(after.photos,reordered);assert.equal((await h.db.get(Accounts.profiles('host'))).fullName,undefined);
+ await h.a.initializeAccount('nameonly',{birthYear:1990});await h.a.saveProfileDraft('nameonly',{profile:{name:'One name',gender:'Man',country:'MY',city:'KL',photos:[PHOTOS[0]]}});assert.equal((await h.a.completeProfile('nameonly')).complete,true);
+});
+test('only favorites may be invited and blocking is enforced',async()=>{
+ const h=await setup(),d=await h.create(),{favoritePath}=require('../features/accounts/profile_management/profile_connections');
+ await assert.rejects(h.run('inviteToDate','host',d,{guestId:'guest'}),{code:'permission-denied'});
+ await h.db.atomic(t=>t.set(favoritePath('host','guest'),{at:h.clock()}));await h.run('inviteToDate','host',d,{guestId:'guest'});assert.equal((await h.dates.getMyRelatedDate('guest',{dateId:d})).status,'invited');
+ await assert.rejects(h.run('inviteToDate','host',d,{guestId:'guest'}),{code:'failed-precondition'});
+ await h.db.atomic(t=>t.set(favoritePath('host','guest2'),{at:h.clock()}));await h.safety.blockUser('guest2',{targetUid:'host',confirmed:true});await assert.rejects(h.run('inviteToDate','host',d,{guestId:'guest2'}),{code:'permission-denied'});
+});
+test('cancelling pending participation preserves other applications and refunds accepted host token',async()=>{
+ const h=await setup(),d=await h.create();await h.run('applyForDate','guest',d);await h.run('applyForDate','guest2',d);await h.run('acceptApplicant','host',d,{guestId:'guest'});await h.run('cancelDate','guest',d);assert.equal(await h.bal('host'),3);assert.equal((await h.dates.getMyRelatedDate('guest',{dateId:d})).status,'withdrawn');assert.equal((await h.dates.getMyRelatedDate('guest2',{dateId:d})).status,'applied');await h.run('acceptApplicant','host',d,{guestId:'guest2'});await h.run('confirmDate','guest2',d);assert.equal((await h.dates.getMyRelatedDate('guest2',{dateId:d})).state,'confirmed');
+});
+test('action badge remains after reading notifications and clears after action',async()=>{
+ const h=await setup(),d=await h.create(),n=require('../features/notifications/notifications_module').feature(h.db,h.clock);await h.run('applyForDate','guest',d);assert.equal((await n.countUnreadNotifications('host')).attentionCount,1);await n.markAllNotificationsRead('host');assert.deepEqual(await n.countUnreadNotifications('host'),{count:0,attentionCount:1});await h.run('acceptApplicant','host',d,{guestId:'guest'});assert.equal((await n.countUnreadNotifications('host')).attentionCount,0);await n.markAllNotificationsRead('guest');assert.equal((await n.countUnreadNotifications('guest')).attentionCount,1);await h.run('confirmDate','guest',d);assert.equal((await n.countUnreadNotifications('guest')).attentionCount,0);assert.equal((await h.dates.listMyInteractions('guest',{summary:true})).dates[0].venue,undefined);
+});
+test('private thread persists status with no note; only confirmed pair can post once',async()=>{
+ const h=await setup(),d=await h.create();await h.run('applyForDate','guest',d);await h.run('applyForDate','guest2',d);await h.run('acceptApplicant','host',d,{guestId:'guest'});await h.run('confirmDate','guest',d);h.at(T+4*H);await h.events.advanceDueDate(d);
+ const thread=await h.chat.listDateMessages('guest',{dateId:d,guestId:'guest'});assert.deepEqual(new Set(thread.messages.map(m=>m.type)),new Set(['apply','accept','confirm','completed']));assert.equal(thread.people.length,2);assert.equal(thread.canPost,true);await assert.rejects(h.chat.listDateMessages('guest2',{dateId:d,guestId:'guest'}),{code:'not-found'});assert.equal((await h.chat.listDateMessages('guest2',{dateId:d,guestId:'guest2'})).canPost,false);await h.chat.postCompletedDateEntry('guest',{dateId:d,guestId:'guest',text:'Thank you'});assert.equal((await h.chat.listDateMessages('guest',{dateId:d,guestId:'guest'})).canPost,false);assert.equal((await h.chat.listDateMessages('host',{dateId:d,guestId:'guest'})).canPost,true);
 });

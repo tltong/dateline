@@ -7,6 +7,7 @@ const {add}=require('../../../chat/chat_module');
 const P=require('../../date_objects/date_objects_module');
 const {revealsVenue}=require('../../date_objects/domain/location_privacy');
 const {block,blocked}=require('../../../safety/safety_module');
+const {favoritePath}=require('../../../accounts/profile_management/profile_connections');
 async function accountPair(t,u,v,now){
  const [a,b]=await Promise.all([t.get(accounts(u)),t.get(accounts(v))]);
  requireComplete(a,now);requireComplete(b,now);need(!await blocked(t,u,v),'permission-denied','This interaction is unavailable.');
@@ -43,8 +44,19 @@ function feature(store,clock) {
      if(kind!=='cancel')need(now<P.cutoff(current),'failed-precondition','The confirmation cutoff has passed.');
      let next={...current,updatedAt:now};
      if(kind==='cancel') {
-       need((u===host||u===current.selectedGuest&&current.state==='confirmed')&&(current.state==='confirmed'?now<current.startsAt:now<P.cutoff(current)),'permission-denied','This date cannot be cancelled.');
-       next=await cancelInTransaction(t,d,current,u,now,key,text);
+       need(current.state==='confirmed'?now<current.startsAt:now<P.cutoff(current),'permission-denied','This date cannot be cancelled.');
+       if(u===host||u===current.selectedGuest&&current.state==='confirmed'){
+         next=await cancelInTransaction(t,d,current,u,now,key,text);
+       }else{
+         const old=await t.get(P.pair(d,u));
+         need(old&&['invited','applied','accepted'].includes(old.status),'permission-denied','This date cannot be cancelled.');
+         const chosen=current.state==='accepted'&&current.selectedGuest===u;
+         if(chosen)await move(t,host,d+'_return_'+current.sequence,1,'guest_declined',d,now);
+         participant(t,d,u,old,'withdrawn',now);relation(t,u,d,host,'guest','withdrawn',now);
+         const count=Math.max(0,(current.applicationCount??0)-(old.status==='invited'?0:1));
+         next={...next,applicationCount:count,...(chosen||P.isOpen(current)?{state:count?'applied':'active',selectedGuest:null,dueAt:P.cutoff(current),reminderSent:false}:{})};
+         await add(t,d,u,key,u,'withdraw',{text},now);await notice(t,host,key,'withdrawn',d,now,{guestId:u});
+       }
      }else{
        const g=id(guest),q=P.pair(d,g),old=await t.get(q);
        await accountPair(t,host,g,now);
@@ -62,6 +74,7 @@ function feature(store,clock) {
          await notice(t,host,key,'application',d,now,{guestId:g});
        }else if(kind==='invite'){
          need(u===host&&!old,'failed-precondition','This person cannot be invited again.');
+         need(await t.get(favoritePath(host,g)),'permission-denied','Invite a contact from your Favorites.');
          const profile=await t.get(profiles(g));need(P.canJoin(profile?.gender,current.openTo),'permission-denied','This date is not open to this profile.');
          participant(t,d,g,old,'invited',now);relation(t,g,d,host,'guest','invited',now);next.locked=true;
          await notice(t,g,key,'invitation',d,now);
@@ -98,12 +111,12 @@ function feature(store,clock) {
          for(const row of await t.list(P.pairs(d),{limit:40})){
            if(row.id!==g&&['applied','invited'].includes(row.data.status)){
              participant(t,d,row.id,row.data,'closed',now);
-             relation(t,row.id,d,host,'guest','closed',now);
+             relation(t,row.id,d,host,'guest','closed',now);await add(t,d,row.id,key,'system','closed',{},now);
            }
          }
          await notice(t,host,key,'confirmed',d,now,{guestId:g});
        }else need(false,'invalid-argument','Unknown date action.');
-       if(text)await add(t,d,g,key,u,kind,{text},now);
+       await add(t,d,g,key,u,kind,{text},now);
      }
      dated(t,d,next);
      const result=summary(next);t.set(ref,{d,kind,guest,result,at:now});return result;
@@ -127,7 +140,7 @@ function feature(store,clock) {
        }
      }
    }
-   if(g&&text)await add(t,d,g,key,actor,'cancel',{text},now);
+   for(const row of await t.list(P.pairs(d),{limit:40}))if(row.id===g||['applied','invited','accepted'].includes(row.data.status))await add(t,d,row.id,key,'system','cancel',{text:reason==='participant'?text:''},now);
    if(g)relation(t,g,d,current.hostUid,'guest','cancelled',now);
    return {...current,state:'cancelled',dueAt:null,cancelledAt:now,cancelledBy:actor,cancelReason:reason,updatedAt:now};
  }
@@ -147,7 +160,7 @@ function feature(store,clock) {
        dated(t,d,await cancelInTransaction(t,d,curr,actor,now,'block_'+d,'','participant'));return true;
      }
      if(selected)await move(t,curr.hostUid,d+'_return_'+curr.sequence,1,'guest_unavailable',d,now);
-     participant(t,d,g,old,'withdrawn',now);relation(t,g,d,curr.hostUid,'guest','withdrawn',now);
+     participant(t,d,g,old,'withdrawn',now);relation(t,g,d,curr.hostUid,'guest','withdrawn',now);await add(t,d,g,'block_'+d,'system','withdraw',{},now);
      if(old.status!=='invited'){
        const n=Math.max(0,(curr.applicationCount??0)-1);
        if(selected||P.isOpen(curr)){
@@ -172,7 +185,7 @@ function feature(store,clock) {
        if(curr.state==='accepted') {
          await move(t,curr.hostUid,d+'_return_'+curr.sequence,1,'guest_unavailable',d,now);
          const old=await t.get(P.pair(d,affected));participant(t,d,affected,old,'declined',now);
-         relation(t,affected,d,curr.hostUid,'guest','declined',now);
+         relation(t,affected,d,curr.hostUid,'guest','declined',now);await add(t,d,affected,'system_'+d,'system','decline',{},now);
          await notice(t,curr.hostUid,'system_'+d,'declined',d,now,{guestId:affected});
          const count=Math.max(0,(curr.applicationCount??1)-1);
          dated(t,d,{...curr,state:now>=P.cutoff(curr)?'expired':count?'applied':'active',
@@ -181,7 +194,7 @@ function feature(store,clock) {
      }
      const old=await t.get(P.pair(d,affected));
      if(old&&['applied','invited'].includes(old.status)){
-       participant(t,d,affected,old,'withdrawn',now);relation(t,affected,d,curr.hostUid,'guest','withdrawn',now);
+       participant(t,d,affected,old,'withdrawn',now);relation(t,affected,d,curr.hostUid,'guest','withdrawn',now);await add(t,d,affected,'system_'+d,'system','withdraw',{},now);
        if(old.status==='applied'&&P.isOpen(curr)){
          const n=Math.max(0,(curr.applicationCount??1)-1);
          dated(t,d,{...curr,applicationCount:n,state:n?'applied':'active'});
@@ -203,6 +216,7 @@ function feature(store,clock) {
            await notice(t,curr.selectedGuest,'expire_'+d,'expired',d,now);
            relation(t,curr.selectedGuest,d,curr.hostUid,'guest','expired',now);
          }
+         for(const row of await t.list(P.pairs(d),{limit:40}))if(['invited','applied','accepted'].includes(row.data.status)){await add(t,d,row.id,'expire_'+d,'system','expired',{},now);await notice(t,row.id,'expire_'+d,'expired',d,now);}
          dated(t,d,{...curr,state:'expired',dueAt:null,expiredAt:now});return true;
        }
        if(curr.state==='accepted'&&!curr.reminderSent){
@@ -210,6 +224,7 @@ function feature(store,clock) {
          dated(t,d,{...curr,dueAt:P.cutoff(curr),reminderSent:true});return true;
        }
      }else if(curr.state==='confirmed'&&now>=curr.startsAt){
+       if(curr.selectedGuest)await add(t,d,curr.selectedGuest,'complete_'+d,'system','completed',{},now);
        dated(t,d,{...curr,state:'completed',dueAt:null,completedAt:now});return true;
      }
      return false;
