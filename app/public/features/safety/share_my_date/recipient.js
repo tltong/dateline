@@ -36,20 +36,30 @@ function show(d){
  const pictures=[];
  for(const [person,p] of d.people.entries()){
   const box=dom('div'),photos=dom('div');photos.className='shared-photos';
-  box.append(dom('h3',p.displayName),photos);grid.append(box);
+  box.append(dom('h3',p.displayName));
+  if(p.profileVerified){const badge=dom('span','Profile verified');badge.className='tag';box.append(badge);}
+  box.append(photos);grid.append(box);
   for(let index=0;index<p.photoCount;index++)pictures.push(async()=>{
    const a=await read('photo',{person,index});
    if(!root.contains(photos)||!['image/jpeg','image/png','image/webp'].includes(a.type)||!/^[a-z0-9+/]+={0,2}$/i.test(a.data))return;
    const img=dom('img');img.alt=p.displayName+' profile photo '+(index+1);
-   img.src='data:'+a.type+';base64,'+a.data;photos.append(img);
+   img.src='data:'+a.type+';base64,'+a.data;const tile=dom('div');tile.append(img);
+   if(p.photoVerified?.[index]){const badge=dom('small','Photo verified');badge.className='photo-verification-label';tile.append(badge);}
+   photos.append(tile);
   });
  }
  void (async()=>{for(const job of pictures){try{await job();}catch{/* A removed photo does not break the page. */}}})();
  const history=section('Check-ins shared with you'),list=dom('ol');list.className='shared-checkins';history.append(list);
  function add(items){
   for(const row of items){
-   const li=dom('li','Checked in at '+when(row.at,d.timeZone)+(row.position?'. ':'. No location shared.'));
+   const li=dom('li',(row.kind==='conclusion'?'Concluded at ':'Checked in at ')+when(row.at,d.timeZone)+(row.position?'. ':row.kind==='conclusion'?'.':'. No location shared.'));
    if(row.position)li.append(openPin(row.position));
+   if(row.photoKey){
+    const img=dom('img');img.alt=row.kind==='conclusion'?'Final check-in photo':'Check-in photo';img.className='shared-checkin-photo';img.hidden=true;li.append(img);
+    const loadPhoto=async()=>{try{const a=await read('checkInPhoto',{photoKey:row.photoKey});if(!root.contains(li)||a.type!=='image/jpeg'||!/^[a-z0-9+/]+={0,2}$/i.test(a.data))return;img.src='data:image/jpeg;base64,'+a.data;img.hidden=false;}catch{if(root.contains(li)){const note=dom('small','Photo unavailable.');li.append(note);}}};
+    // Only fetch photos when their timeline entries approach the viewport.
+    if(typeof IntersectionObserver==='function'){const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();void loadPhoto();}},{rootMargin:'120px'});observer.observe(li);}else void loadPhoto();
+   }
    list.append(li);
   }
  }
@@ -67,10 +77,10 @@ function show(d){
   const refresh=dom('button','Refresh check-ins');refresh.type='button';history.append(refresh);
   refresh.onclick=()=>{refresh.disabled=true;void load();};
  }
- const notice=dom('p','Location pins are snapshots, not live tracking. This link expires '+when(d.expiresAt,d.timeZone)+'.');
+ const notice=dom('p','Location pins are snapshots, not live tracking. '+(d.expiryAfterConclusion&&!d.concludedAt&&d.status!=='cancelled'?'If the date is not concluded, this link expires ':'This link expires ')+when(d.expiresAt,d.timeZone)+'.');
  notice.className='fine';root.append(notice);
  const until=d.expiresAt-Date.now();
- if(until>0)setTimeout(()=>{if(root.contains(notice))unavailable();},until);
+ if(until>0)setTimeout(()=>{if(root.contains(notice))void load();},until);
 }
 async function load(){
  if(!valid||!route)return unavailable();

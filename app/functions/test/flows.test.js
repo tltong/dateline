@@ -470,7 +470,7 @@ test('Share My Date is opt-in, idempotent and per participant; no identifying ID
  assert.equal(validShareToken(one.token),true);assert.equal(one.token,again.token);assert.notEqual(one.token,other.token);
  assert.equal(one.expiresAt,T+4*H+7*86400000);
  const p=await h.get(one.token);
- assert.deepEqual(p.people,[{displayName:'host',photoCount:3},{displayName:'guest',photoCount:3}]);
+ assert.deepEqual(p.people,[{displayName:'host',photoCount:3,photoVerified:[false,false,false],profileVerified:false},{displayName:'guest',photoCount:3,photoVerified:[false,false,false],profileVerified:false}]);
  assert.equal(p.venue,'Safety Test Café');assert.equal(p.locationNote,'Use the side door');assert.equal(p.status,'scheduled');
  assert.deepEqual(p.items,[]);
  for(const name of ['dateId','token','owner','hostUid','selectedGuest','placeId','fullName'])assert.equal(Object.hasOwn(p,name),false);
@@ -487,10 +487,11 @@ test('independent owner check-ins, completion, expiry and batched purge',async()
  const gps={latitude:3.14,longitude:101.67,accuracy:8,capturedAt:h.clock()};
  await h.execute('host','checkIn',{dateId,requestId:'first',location:gps});
  await h.execute('host','checkIn',{dateId,requestId:'first',location:gps}); // retry does not create a row
- await h.execute('guest','checkIn',{dateId,requestId:'guest-first'});
+ await assert.rejects(h.execute('guest','checkIn',{dateId,requestId:'guest-first'}),{code:'invalid-argument'});
+ await h.execute('guest','checkIn',{dateId,requestId:'guest-first',location:gps});
  const publicA=await h.get(a),publicB=await h.get(b);
  assert.deepEqual(publicA.items,[{at:h.clock(),position:gps}]);
- assert.deepEqual(publicB.items,[{at:h.clock(),position:null}]);
+ assert.deepEqual(publicB.items,[{at:h.clock(),position:gps}]);
  assert.equal((await h.execute('host','dashboard',{})).active.dateId,dateId);
  await h.execute('host','conclude',{dateId});
  await assert.rejects(h.execute('host','checkIn',{dateId,requestId:'another'}),{code:'failed-precondition'});
@@ -506,6 +507,55 @@ test('independent owner check-ins, completion, expiry and batched purge',async()
  assert.deepEqual(await h.db.list('safetyLinks'),[]);
  assert.equal((await h.execute('host','status',{dateId})).hasLink,true);
  assert.equal((await h.execute('host','status',{dateId})).token,null);
+});
+test('active card opens exactly thirty minutes early; GPS and optional photos stay with separate links',async()=>{
+ const h=await safetyFixture(),dateId=await h.createConfirmed(),host=await h.execute('host','create',{dateId}),guest=await h.execute('guest','create',{dateId});
+ const start=T+4*H,lead=30*60000;
+ const gps=()=>({latitude:3.14,longitude:101.67,accuracy:8,capturedAt:h.clock()});
+ const photo={type:'image/jpeg',data:Buffer.from([255,216,255,1,2,3,255,217]).toString('base64')};
+ h.at(start-lead-1);
+ assert.equal(await h.execute('host','active',{}),null);
+ await assert.rejects(h.execute('host','checkIn',{dateId,requestId:'tooearly',location:gps()}),{code:'failed-precondition'});
+ h.at(start-lead);
+ for(const user of ['host','guest']){
+  const a=await h.execute(user,'active',{});assert.equal(a.dateId,dateId);assert.equal(a.canCheckIn,true);assert.equal(a.canConclude,false);
+  assert.equal(a.participant.displayName,user==='host'?'guest':'host');
+ }
+ await assert.rejects(h.execute('guest2','status',{dateId}),{code:'not-found'});
+ await assert.rejects(h.execute('host','conclude',{dateId}),{code:'failed-precondition'});
+ await assert.rejects(h.execute('host','checkIn',{dateId,requestId:'bad',location:null}),{code:'invalid-argument'});
+ await assert.rejects(h.execute('host','checkIn',{dateId,requestId:'bad',location:{...gps(),capturedAt:h.clock()-300001}}),{code:'invalid-argument'});
+ await assert.rejects(h.execute('host','checkIn',{dateId,requestId:'bad',location:gps(),photo:{type:'image/png',data:photo.data}}),{code:'invalid-argument'});
+ await h.execute('host','checkIn',{dateId,requestId:'early',location:gps(),photo});
+ await h.execute('host','checkIn',{dateId,requestId:'early',location:gps(),photo});
+ const page=await h.get(host.token);assert.equal(page.items.length,1);assert.equal(page.items[0].photoKey,'early');
+ assert.deepEqual(await h.get(host.token,'checkInPhoto',{photoKey:'early'}),photo);
+ await assert.rejects(h.get(guest.token,'checkInPhoto',{photoKey:'early'}),{code:'not-found'});
+ assert.equal((await h.execute('host','ownerHistory',{dateId})).items.length,1);
+ h.at(start+H);
+ await h.execute('host','checkIn',{dateId,requestId:'later',location:gps()});
+ h.at(start+H+1);
+ const finished=await h.execute('host','conclude',{dateId,photo});
+ assert.equal(finished.expiresAt,start+H+1+7*86400000);
+ assert.equal((await h.execute('host','conclude',{dateId,photo})).expiresAt,finished.expiresAt);
+ assert.equal(await h.execute('host','active',{}),null);
+ assert.equal((await h.execute('guest','active',{})).dateId,dateId);
+ const p=await h.get(host.token);assert.equal(p.items[0].kind,'conclusion');assert.equal(p.items[0].position,null);assert.equal(p.items.length,3);
+ assert.deepEqual(await h.get(host.token,'checkInPhoto',{photoKey:'conclusion'}),photo);
+ h.at(start+7*86400000);await assert.rejects(h.get(guest.token),{code:'not-found'});assert.equal((await h.get(host.token)).expiresAt,finished.expiresAt);
+ await h.share.removeExpiredPins();
+ h.at(finished.expiresAt);await assert.rejects(h.get(host.token,'checkInPhoto',{photoKey:'conclusion'}),{code:'not-found'});
+ await h.share.removeExpiredPins();
+ const {hash}=require('../utils/security/share_token');const path='safetyDates/'+hash('host|'+dateId);
+ assert.deepEqual(await h.db.list(path+'/checkInPhotos'),[]);
+ assert.deepEqual(await h.db.list(path+'/checkIns'),[]);
+});
+test('a legacy link retains the original disclosed deadline after conclusion',async()=>{
+ const h=await safetyFixture(),dateId=await h.createConfirmed(),item=await h.execute('host','create',{dateId});
+ const {hash}=require('../utils/security/share_token');const path='safetyDates/'+hash('host|'+dateId);
+ await h.db.atomic(async t=>{const {expiryVersion,...old}=await t.get(path);t.set(path,old);});
+ h.at(T+5*H);const done=await h.execute('host','conclude',{dateId});assert.equal(done.expiresAt,item.expiresAt);
+ h.at(item.expiresAt);await assert.rejects(h.get(item.token),{code:'not-found'});
 });
 test('cancelled links remain readable and reject new check-ins; next date replaces dashboard without false conclusion',async()=>{
  const h=await safetyFixture(),d=await h.createConfirmed('host','guest',4),a=(await h.execute('host','create',{dateId:d})).token;
