@@ -1,9 +1,11 @@
 {
-  "mode": "release",
+  "mode": "verify",
   "functions": [
-    "datelineApi",
-    "getVenueDetails",
-    "advanceDateLifecycle"
+    "getMyOnboarding",
+    "getMyPaymentStatus",
+    "stripeWebhook",
+    "advanceDateLifecycle",
+    "datelineApi"
   ],
-  "request": "User-approved Active Date safety check-ins backend release before Hosting"
+  "request": "Default to verification; a release requires an explicit request on main"
 }
