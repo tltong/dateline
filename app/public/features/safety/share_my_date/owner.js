@@ -1,4 +1,5 @@
 import {currentPosition} from '../../../utils/location/geolocation.js';
+import {preparePhoto} from '../../../utils/photo/prepare_photo.js';
 import {pageHref} from '../../../utils/navigation/routes.mjs';
 export function shareOperation(call,operation,payload={}){
  return call('datelineApi',{version:1,operation:'shareDate.'+operation,payload}).then(r=>r.result);
@@ -10,16 +11,27 @@ function linkButtons({btn,E},item){
  const attrs='data-token="'+E(item.token)+'"';
  return btn('copySafetyLink','Copy link',attrs)+btn('shareSafetyLink','Share',attrs);
 }
+const expiryText=(ui,item)=>(item.status==='concluded'||item.expiryAfterConclusion===false)?'Link expires '+ui.E(ui.fmt(item.expiresAt,item.timeZone))+'.':
+ 'If you do not conclude, the link expires '+ui.E(ui.fmt(item.expiresAt,item.timeZone))+'. New links remain active for seven days after conclusion.';
+function linkSection(ui,item){
+ const {E,btn}=ui;
+ if(item.token)return '<p class="fine">Share this link in advance with someone you trust. '+expiryText(ui,item)+'</p><div class="actions">'+linkButtons(ui,item)+'</div>';
+ if(item.hasLink)return '<p class="fine">Link expired.</p>';
+ if(!item.canCreate)return '';
+ return '<p>Share the date details, both participants’ display names and profile photos, and your check-ins with someone you trust. Anyone who gets the link can open it. It cannot be closed early. '+expiryText(ui,item)+'</p>'+
+  btn('createSafetyLink','Create safety link',idAttr(E,item.dateId));
+}
+const photoInput='<label class="safety-photo-label">Optional photo<input type="file" data-safety-photo accept="image/jpeg,image/png,image/webp"></label>';
+function checkInControls(ui,item){
+ const {E,btn}=ui,attrs=idAttr(E,item.dateId);
+ return '<div data-safety-actions>'+ (item.canCheckIn?'<p class="fine"><strong>Every check-in shares your current GPS location</strong> with anyone holding your safety link. No background tracking.</p>'+photoInput+
+  '<div class="actions">'+btn('safetyCheckInPin','Check in',attrs)+'</div>':'<p class="fine">Create a safety link first to share check-ins.</p>')+
+  (item.canConclude?'<div class="actions">'+btn('concludeSafetyDate','Conclude Date',attrs)+'</div>':'')+'</div>';
+}
 export function shareControls(ui,item){
  if(!item?.canCreate&&!item?.hasLink&&!item?.canConclude)return '';
- const {E,btn,fmt}=ui;
- return '<section class="panel" aria-label="Share My Date"><h2>Share My Date</h2>'+
- (item.token?'<p>Link expires '+E(fmt(item.expiresAt,item.timeZone))+'.</p><div class="actions">'+linkButtons(ui,item)+'</div>':
-  item.hasLink||!item.canCreate?'': '<p>Share the venue, both participants’ display names and profile photos, and your check-ins with someone you trust. Anyone who gets the link can open it. It cannot be closed early and expires '+E(fmt(item.expiresAt,item.timeZone))+'.</p>'+
-   btn('createSafetyLink','Create share link',idAttr(E,item.dateId)))+
- (item.hasLink&&!item.token?'<p>Link expired.</p>':'')+
- (item.canCheckIn?'<div class="actions">'+btn('safetyCheckIn','Check in without location',idAttr(E,item.dateId))+btn('safetyCheckInPin','Check in & share my location',idAttr(E,item.dateId))+'</div>':'')+
- (item.canConclude?'<div class="actions">'+btn('concludeSafetyDate','Mark date complete',idAttr(E,item.dateId))+'</div>':'')+'</section>';
+ return '<section class="panel" aria-label="Safety link"><h2>Safety link</h2>'+linkSection(ui,item)+
+ (item.canCheckIn||item.canConclude?checkInControls(ui,item):'')+'</section>';
 }
 export async function loadDateSharing(target,{call,ui,current}){
  const {dateSharing:dateId,dateState}=target.dataset;
@@ -28,9 +40,32 @@ export async function loadDateSharing(target,{call,ui,current}){
   if(current())target.innerHTML=shareControls(ui,item);
  }catch(e){
   if(current()&&dateState==='confirmed'&&e.code!=='functions/not-found'&&e.code!=='not-found'){
-   target.textContent='Share My Date is temporarily unavailable.';
+   target.textContent='Safety link is temporarily unavailable.';
   }
  }
+}
+function historyItems(ui,items,zone){
+ return items.map(x=>'<li>'+ui.E(x.kind==='conclusion'?'Concluded':'Checked in')+' '+ui.E(ui.fmt(x.at,zone))+
+  (x.position?' · GPS shared':x.kind==='conclusion'?'':' · Location not shared')+(x.photoKey?' · Photo attached':'')+'</li>').join('');
+}
+export async function renderActiveCard(a,{call,current,ui}){
+ const {btn,E,fmt}=ui,params=idAttr(E,a.dateId);
+ let where=a.area||a.city||'Venue unavailable';
+ try{
+  const details=await call('getMyRelatedDate',{dateId:a.dateId});
+  where=[details.venue?.venue,details.venue?.address].filter(Boolean).join(' · ')||where;
+ }catch{/* Still permit check-ins when venue lookup is offline. */}
+ if(!current())return '';
+ const person=a.participant;
+ const portrait=person?.photo?'<img class="chat-avatar-image" alt="" data-date-photo="'+E(a.dateId)+'" data-index="0"'+(a.viewerIsHost?' data-guest="'+E(a.guestId)+'"':'')+'>':'';
+ return '<section class="panel active-date-card" aria-label="Active Date"><h2>Active Date</h2><div class="active-date-person">'+
+ (portrait?'<span class="chat-avatar">'+portrait+'</span>':'')+'<div><strong>'+E(person?.displayName||'Participant')+'</strong><p>'+E(a.dateType)+' · '+E(fmt(a.startsAt,a.timeZone))+'</p></div></div>'+
+ '<p>'+E(where)+'</p>'+ (a.lastCheckIn?'<p class="fine">Last check-in: '+E(fmt(a.lastCheckIn.at,a.timeZone))+(a.lastCheckIn.locationShared?' · GPS shared':' · Location not shared')+'</p>':'<p class="fine">No check-ins yet.</p>')+
+ checkInControls(ui,a)+
+ (a.items?.length?'<details class="safety-history"><summary>Check-in history</summary><ol data-checkin-history>'+historyItems(ui,a.items,a.timeZone)+'</ol>'+
+  (a.next?btn('olderSafetyCheckIns','Older check-ins',params+' data-before="'+E(JSON.stringify(a.next))+'" data-zone="'+E(a.timeZone)+'"'):'')+'</details>':'')+
+ (a.canCreate?'<div class="safety-link-details">'+linkSection(ui,a)+'</div>':'<details class="safety-link-details"><summary>Safety link</summary>'+linkSection(ui,a)+'</details>')+
+ '<div class="actions">'+btn('dateDetail','Open date',params)+'</div></section>';
 }
 export async function renderSafetyDashboard({ctx,state,call,current,ui}){
  const {btn,E,fmt}=ui;
@@ -38,29 +73,7 @@ export async function renderSafetyDashboard({ctx,state,call,current,ui}){
  if(!state.complete)return html+'<p>Complete your profile to use date check-ins.</p>';
  const d=await shareOperation(call,'dashboard',ctx.before?{before:ctx.before}:{});
  if(!current())return '';
- if(!ctx.before){
-  html+='<section class="panel"><h2>Active Date</h2>'+btn('refreshSafetyDashboard','Refresh');
-  if(!d.active)html+='<p>No date in progress.</p>';
-  else{
-   const a=d.active,params=idAttr(E,a.dateId);
-   let where=a.area||a.city||'';
-   let note='';
-   try{
-    const details=await call('getMyRelatedDate',{dateId:a.dateId});
-    where=[details.venue?.venue,details.venue?.address].filter(Boolean).join(' · ')||where;
-    note=details.locationNote??'';
-   }catch{/* Check-in can still work if the details lookup is offline. */}
-   if(!current())return '';
-   html+='<h3>'+E(a.dateType)+'</h3><p>'+E(fmt(a.startsAt,a.timeZone))+' · '+E(where)+'</p>'+
-    (note?'<p>'+E(note)+'</p>':'')+
-    (a.lastCheckIn?'<p>Last check-in: '+E(fmt(a.lastCheckIn.at,a.timeZone))+(a.lastCheckIn.locationShared?' (location shared)':' (no location shared)')+'.</p>':'')+
-    (a.canCheckIn?'<div class="actions">'+btn('safetyCheckInPin','Check in & share my location',params)+'</div>'+
-     '<div class="actions">'+btn('safetyCheckIn','Check in without location',params)+'</div>':
-     '<p>'+(a.hasLink?'Share link expired.':'To share check-ins, create a link in the date details first.')+'</p>')+
-    '<div class="actions">'+btn('dateDetail','Open date details',params)+btn('concludeSafetyDate','Mark date complete',params)+'</div>';
-  }
-  html+='</section>';
- }
+ if(!ctx.before)html+=d.active?await renderActiveCard(d.active,{call,current,ui}):'<section class="panel"><h2>Active Date</h2><p>No date in progress.</p></section>';
  html+='<section class="panel"><h2>Past Dates</h2>'+
  (d.past.map(item=>'<article class="card"><h3>'+E(item.dateType)+'</h3><p>'+E(fmt(item.startsAt,item.timeZone))+
  ' · '+E(item.area||item.city)+'</p><div class="actions">'+btn('dateDetail','Open date details',idAttr(E,item.dateId))+linkButtons(ui,item)+'</div></article>').join('')||
@@ -69,7 +82,14 @@ export async function renderSafetyDashboard({ctx,state,call,current,ui}){
  (ctx.before?'<p><a href="'+pageHref('safetyDashboard')+'">Back to Active Date</a></p>':'')+'</section>';
  return html;
 }
-export async function handleSafetyAction(action,button,{call,render,status}){
+async function prepareEventPhoto(file){
+ if(!file?.size)return undefined;
+ const blob=await preparePhoto(file,{forceReencode:true,maxBytes:180*1024,edges:[960,720,480],qualities:[.78,.60,.45]});
+ const bytes=new Uint8Array(await blob.arrayBuffer());
+ let str='';for(let i=0;i<bytes.length;i+=8192)str+=String.fromCharCode(...bytes.subarray(i,i+8192));
+ return {type:'image/jpeg',data:btoa(str)};
+}
+export async function handleSafetyAction(action,button,{call,render,status,ui}){
  const dateId=button.dataset.id;
  if(action==='refreshSafetyDashboard')return render();
  if(action==='copySafetyLink'||action==='shareSafetyLink'){
@@ -82,18 +102,26 @@ export async function handleSafetyAction(action,button,{call,render,status}){
   field.setAttribute('aria-label','Copy the share link');status.replaceChildren(field);field.select();return;
  }
  if(action==='createSafetyLink'){await shareOperation(call,'create',{dateId});return render();}
+ if(action==='olderSafetyCheckIns'){
+  const page=await shareOperation(call,'ownerHistory',{dateId,before:JSON.parse(button.dataset.before)});
+  button.closest('details').querySelector('[data-checkin-history]').insertAdjacentHTML('beforeend',historyItems(ui,page.items,button.dataset.zone));
+  if(page.next)button.dataset.before=JSON.stringify(page.next);else button.remove();
+  return;
+ }
+ const file=button.closest('[data-safety-actions]')?.querySelector('[data-safety-photo]')?.files?.[0];
+ const photo=await prepareEventPhoto(file);
  if(action==='concludeSafetyDate'){
-  if(!globalThis.confirm('Mark this date complete? You won’t be able to check in again. Your existing link stays active until its original expiry.'))return;
-  await shareOperation(call,'conclude',{dateId});return render();
+  if(!globalThis.confirm('Conclude this date? You won’t be able to check in again. New safety links stay active for seven days after conclusion. No GPS location is collected by this action.'))return;
+  await shareOperation(call,'conclude',{dateId,...(photo?{photo}:{})});return render();
  }
- const withPin=action==='safetyCheckInPin';
+ status.textContent='Getting your location…';
  let location;
- if(withPin){
-  status.textContent='Getting your location…';
-  try{location=await currentPosition();}catch{/* Record a timestamp even when location is unavailable. */}
- }
- const r=await shareOperation(call,'checkIn',{dateId,requestId:crypto.randomUUID(),...(location?{location}:{})});
+ try{location=await currentPosition();}catch{throw new Error('Location unavailable. Allow GPS access and try again. No check-in was saved.');}
+ const area=button.closest('[data-safety-actions]');
+ const requestId=area?.dataset.requestId||crypto.randomUUID();
+ if(area)area.dataset.requestId=requestId;
+ const r=await shareOperation(call,'checkIn',{dateId,requestId,location,...(photo?{photo}:{})});
  await render();
- status.textContent=r.locationShared?'Checked in. Location shared.':'Checked in. Location not shared.';
+ status.textContent=r.locationShared?'Checked in. Location shared.':'Check-in was not shared.';
 }
-export const safetyActions=new Set(['refreshSafetyDashboard','copySafetyLink','shareSafetyLink','createSafetyLink','concludeSafetyDate','safetyCheckIn','safetyCheckInPin']);
+export const safetyActions=new Set(['refreshSafetyDashboard','copySafetyLink','shareSafetyLink','createSafetyLink','concludeSafetyDate','safetyCheckInPin','olderSafetyCheckIns']);

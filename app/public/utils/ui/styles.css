@@ -84,3 +84,13 @@ header{position:sticky;top:0;z-index:20;gap:.5rem;padding-block:.65rem}
 .main-photo-choice{display:flex;align-items:center;justify-content:center;gap:.3rem;font-size:.75rem}.main-photo-choice[hidden]{display:none}
 .cancel-date button[type=submit]{background:#a32828;border-color:#a32828}
 @media(max-width:600px){header{display:block;padding:.45rem .55rem}header .brand{display:block;font-size:1.05rem;margin-bottom:.35rem}#nav{gap:.2rem}#nav a{flex:1 1 0;min-width:0;white-space:normal;text-align:center;font-size:.75rem;padding:.42rem .2rem}main{padding:.75rem}.chat-row .bubble{max-width:calc(100% - 3rem)}}
+
+.active-date-card{border:2px solid var(--accent,#687b5c);margin:0 0 1rem;padding:1rem}
+.active-date-card h2{margin-top:0;font-size:1.2rem}
+.active-date-person{display:flex;align-items:center;gap:.75rem}
+.active-date-person p{margin:.25rem 0}
+.active-date-person .chat-avatar{flex:none;width:3rem;height:3rem}
+.safety-photo-label{display:block;margin:.5rem 0}
+.safety-photo-label input{display:block;max-width:100%}
+.safety-history,.safety-link-details{margin:.75rem 0}
+.safety-history summary,.safety-link-details summary{cursor:pointer;font-weight:600}

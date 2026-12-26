@@ -101,13 +101,14 @@ let safetyModule;
 async function loadSafetyModule(){
  return safetyModule??=await import('./features/safety/share_my_date/owner.js');
 }
+const renderMine=async args=>renderMyDates({...args,safety:await loadSafetyModule()});
 const renderers={favorites:renderConnections,blockedContacts:renderConnections,hostProfile:renderConnectionProfile,favoriteProfile:renderConnectionProfile,profile:renderProfile,deleteConfirm:renderDeletion,discover:renderDiscovery,datePreview:renderDatePreview,
- safetyDashboard:async args=>(await loadSafetyModule()).renderSafetyDashboard(args),mine:renderMyDates,newDate:renderNewDate,editDate:renderEditDate,dateDetail:renderDateDetails,guestProfile:renderGuestProfile,
+ safetyDashboard:async args=>(await loadSafetyModule()).renderSafetyDashboard(args),mine:renderMine,newDate:renderNewDate,editDate:renderEditDate,dateDetail:renderDateDetails,guestProfile:renderGuestProfile,
  applications:renderInteractions,invites:renderInteractions,chat:renderDateDetails,wallet:renderWallet,inbox:renderInbox,
  blockConfirm:renderBlock,admin:renderAdmin};
-let releaseProfilePhotos=()=>{};
+let releaseProfilePhotos=()=>{},activeDateTimer;
 async function render(){
- releaseProfilePhotos();releaseProfilePhotos=()=>{};
+ clearTimeout(activeDateTimer);releaseProfilePhotos();releaseProfilePhotos=()=>{};
  const seq=++version, renderUser=user;status.textContent='';setNav();
  if(!user){
   if(view!=='login'){rememberDestination();replace('login');return;}
@@ -128,6 +129,7 @@ async function render(){
   const html=await renderer({view,ctx,state,user,filter,call,current,useEmulators,ui});
   if(!current())return;
   show(html);
+  if(view==='mine'&&Number.isFinite(ctx.nextCheckInAt))activeDateTimer=setTimeout(()=>{if(current()&&!root.querySelector('[data-safety-photo]')?.files?.length)void render();},Math.min(2147483647,Math.max(0,ctx.nextCheckInAt-Date.now()+200)));
   if(['dateDetail','chat'].includes(view))call('listMyNotifications').then(async rows=>{const matched=rows.filter(r=>!r.data.readAt&&r.data.dateId===ctx.dateId&&(!ctx.date?.viewerIsHost||!r.data.guestId||r.data.guestId===ctx.guestId));await Promise.all(matched.map(row=>call('markNotificationRead',{notificationId:row.id})));if(current()&&matched.length)setNav();}).catch(()=>{});
   if(view==='discover')root.querySelector('[name=city]')?.addEventListener('change',e=>e.target.form.requestSubmit());
   if(view==='profile'&&!root.querySelector('[data-action=out]'))root.insertAdjacentHTML('beforeend',btn('out','Sign out'));
@@ -178,7 +180,7 @@ function actionForm(title,action,guest=''){
 async function refresh(){state=await call('getMyOnboarding');}
 async function click(b){
  const a=b.dataset.action;
- if(safetyModule?.safetyActions.has(a))return safetyModule.handleSafetyAction(a,b,{call,render,status});
+ if(safetyModule?.safetyActions.has(a))return safetyModule.handleSafetyAction(a,b,{call,render,status,ui:{E,fmt,btn}});
  if(['discover','mine','applications','invites','wallet','profile','admin','inbox','newDate'].includes(a))return screen(a);
  if(a==='out'){signedOut=true;restoreDestination();return client.out();}
  if(a==='google')return client.google();

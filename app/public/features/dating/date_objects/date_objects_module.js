@@ -49,14 +49,18 @@ export const renderEditDate=runtime=>dateForm(runtime,runtime.ctx.date);
 async function allDateRefs(call,name){
  const items=[];let before;do{const r=await call(name,{summary:true,...(before?{before}:{})});items.push(...r.dates);before=r.next;}while(before);return items;
 }
-export async function renderMyDates({ctx,state,call,current,ui}){
+export async function renderMyDates({ctx,state,call,current,ui,safety}){
  const {E,btn,fmt,tag}=ui,completed=ctx.tab==='completed';
- const [hosted,related,notices]=await Promise.all([allDateRefs(call,'listMyDates'),allDateRefs(call,'listMyInteractions'),call('listMyNotifications').catch(()=>[])]);
+ const [hosted,related,notices,activeResult]=await Promise.all([allDateRefs(call,'listMyDates'),allDateRefs(call,'listMyInteractions'),call('listMyNotifications').catch(()=>[]),state.complete&&safety?safety.shareOperation(call,'active').catch(()=>undefined):null]);
  if(!current())return '';
  const unread=new Set(notices.filter(x=>!x.data.readAt).map(x=>x.data.dateId));
  const all=[...new Map([...hosted,...related].map(d=>[d.dateId,d])).values()];
- const rows=all.filter(d=>isPastDate(d)===completed).sort((a,b)=>completed?b.startsAt-a.startsAt:Number(needsDateAction(b))-Number(needsDateAction(a))||a.startsAt-b.startsAt);
+ const active=activeResult??null;
+ const activeHtml=active&&!completed?await safety.renderActiveCard(active,{call,current,ui}):'';
+ if(!current())return '';
+ ctx.nextCheckInAt=active&&!completed&&active.startsAt>Date.now()?active.startsAt:!active&&!completed?Math.min(...all.filter(d=>d.state==='confirmed'&&(d.viewerIsHost||d.status==='confirmed')&&d.startsAt-30*60000>Date.now()).map(d=>d.startsAt-30*60000)):Infinity;
+ const rows=all.filter(d=>d.dateId!==active?.dateId&&isPastDate(d)===completed).sort((a,b)=>completed?b.startsAt-a.startsAt:Number(needsDateAction(b))-Number(needsDateAction(a))||a.startsAt-b.startsAt);
  return '<h1>Dates</h1><div class="date-list-toolbar">'+(state.complete?btn('newDate','+ Create Date','class="primary"'):'<p>Complete your profile to create dates.</p>')+'</div>'+
  '<div class="subtabs" aria-label="Date history"><a href="'+E(pageHref('mine'))+'"'+(!completed?' aria-current="page"':'')+'>Upcoming</a><a href="'+E(pageHref('mine',{tab:'completed'}))+'"'+(completed?' aria-current="page"':'')+'>Completed</a></div>'+
- '<div class="date-list">'+(rows.map(d=>'<article class="card '+(needsDateAction(d)?'action-required':'')+'"><h3>'+E(d.customDateType||d.dateType)+'</h3><p>'+E(fmt(d.startsAt,d.timeZone))+'</p><p>'+tag(dateLabel(dateDisplayState(d)))+tag(d.viewerIsHost?'Hosting':d.host?.displayName||'Guest')+(needsDateAction(d)?'<span class="attention-badge">Action Required</span>':'')+(unread.has(d.dateId)?'<span class="unread-badge">New update</span>':'')+'</p>'+btn('dateDetail','Open date','data-id="'+E(d.dateId)+'"')+'</article>').join('')||'<p class="empty">'+(completed?'No past dates.':'No upcoming dates.')+'</p>')+'</div>';
+ (activeHtml||(!completed&&activeResult===undefined?'<p class="fine">Active Date check-in is temporarily unavailable. '+btn('refreshSafetyDashboard','Refresh')+'</p>':''))+'<div class="date-list">'+(rows.map(d=>'<article class="card '+(needsDateAction(d)?'action-required':'')+'"><h3>'+E(d.customDateType||d.dateType)+'</h3><p>'+E(fmt(d.startsAt,d.timeZone))+'</p><p>'+tag(dateLabel(dateDisplayState(d)))+tag(d.viewerIsHost?'Hosting':d.host?.displayName||'Guest')+(needsDateAction(d)?'<span class="attention-badge">Action Required</span>':'')+(unread.has(d.dateId)?'<span class="unread-badge">New update</span>':'')+'</p>'+btn('dateDetail','Open date','data-id="'+E(d.dateId)+'"')+'</article>').join('')||(activeHtml?'':'<p class="empty">'+(completed?'No past dates.':'No upcoming dates.')+'</p>'))+'</div>';
 }
