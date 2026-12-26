@@ -1,11 +1,30 @@
 {
-  "mode": "verify",
+  "mode": "release",
   "functions": [
-    "getMyOnboarding",
-    "getMyPaymentStatus",
-    "stripeWebhook",
+    "saveProfileDraft",
+    "completeProfile",
+    "updateMyProfile",
+    "createDate",
+    "updateMyDate",
+    "listDiscoverableDates",
+    "getDiscoverableDate",
+    "getDiscoveryHostProfile",
+    "getDateProfilePhoto",
+    "listMyDates",
+    "listMyInteractions",
+    "listDateApplicants",
+    "inviteToDate",
+    "applyForDate",
+    "acceptApplicant",
+    "confirmDate",
+    "declineAcceptance",
+    "declineInvitation",
+    "cancelDate",
     "advanceDateLifecycle",
+    "postCompletedDateEntry",
+    "listDateMessages",
+    "countUnreadNotifications",
     "datelineApi"
   ],
-  "request": "Default to verification; a release requires an explicit request on main"
+  "request": "User-approved Dateline UI redesign backend phase 1; keep old Hosting until backend verification"
 }

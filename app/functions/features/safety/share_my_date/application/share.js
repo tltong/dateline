@@ -50,7 +50,9 @@ function feature({store,media,places,clock=Date.now,tokenFactory=newShareToken})
  return {
   async status(uid,dateId){
    const date=await member(store,uid,dateId),now=clock(),own=await store.get(record(uid,dateId));
-   return {...summary(dateId,date,own,now),canCreate:booked(date)&&now<expiry(date)&&!own?.concludedAt&&!own?.token};
+   const other=uid===date.hostUid?date.selectedGuest:date.hostUid;
+   const active=booked(date)&&now>=date.startsAt&&!own?.concludedAt&&(await latest(store,uid,now))[0]?.id===dateId&&!await blocked(store,uid,other);
+   return {...summary(dateId,date,own,now),canCreate:booked(date)&&now<expiry(date)&&!own?.concludedAt&&!own?.token,canCheckIn:active&&!!own?.token&&now<expiry(date),canConclude:active};
   },
   async dashboard(uid,before){
    const now=clock(),newest=(await latest(store,uid,now))[0];
