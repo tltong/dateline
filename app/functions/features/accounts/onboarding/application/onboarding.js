@@ -8,6 +8,7 @@ const supportedCountry=v=>v==='MY'||v==='SG';
 const checkCountry=({country})=>need(!country||supportedCountry(country),'invalid-argument','Choose Malaysia or Singapore.');
 function year(now){return Number(new Intl.DateTimeFormat('en',{timeZone:'Asia/Kuala_Lumpur',year:'numeric'}).format(now));}
 function validYear(v,now){need(Number.isInteger(v)&&v>=1900&&v<=year(now),'invalid-argument','Enter a valid birth year.');return v;}
+function calendarAge(a,now){return eligible(a,now)?year(now)-a.birthYear:null;}
 function eligible(a,now){return !!a&&a.status==='active'&&Number.isInteger(a.birthYear)&&year(now)-a.birthYear>=19;}
 function requireEligible(a,now){need(eligible(a,now),'permission-denied','An age-eligible account is required.');return a;}
 function requireComplete(a,now){requireEligible(a,now);need(a.complete===true,'failed-precondition','Complete your profile first.');return a;}
@@ -26,7 +27,7 @@ function normalize(x={}) {
 const publicFields=({fullName,...p})=>p;
 const missing=x=>[...form.filter(k=>k==='country'?!supportedCountry(x.country):!x[k]),...(x.photos.length>=1?[]:['photo'])];
 function feature(store,media,clock,verificationEnabled=()=>false) {
- const view=(u,a,d,v)=>({registered:!!a,birthYear:a?.birthYear??null,eligible:eligible(a,clock()),complete:!!a?.complete,status:a?.status??null,draft:d??{},...badgeView(d?.photos,v?.verified),photoVerificationAvailable:eligible(a,clock())&&verificationEnabled(u)});
+ const view=(u,a,d,v)=>({registered:!!a,birthYear:a?.birthYear??null,age:calendarAge(a,clock()),eligible:eligible(a,clock()),complete:!!a?.complete,status:a?.status??null,draft:d??{},...badgeView(d?.photos,v?.verified),photoVerificationAvailable:eligible(a,clock())&&verificationEnabled(u)});
  const reconcile=async(t,u,photos)=>{
    const path=verificationPath(u),v=await t.get(path);
    if(!v)return null;
@@ -90,4 +91,4 @@ function feature(store,media,clock,verificationEnabled=()=>false) {
    }
  };
 }
-module.exports={accounts,drafts,profiles,eligible,requireEligible,requireComplete,feature,normalize,missing};
+module.exports={accounts,drafts,profiles,eligible,calendarAge,requireEligible,requireComplete,feature,normalize,missing};
