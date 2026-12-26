@@ -1,4 +1,6 @@
-import {connectionActions} from '../../accounts/profile_management/profile_connections_module.js';
+import {chatView,participantRow} from '../../chat/chat_module.js';
+import {dateDisplayState,dateLabel,needsDateAction} from '../date_objects/date_objects_module.js';
+import {connectionCall,connectionActions} from '../../accounts/profile_management/profile_connections_module.js';
 import {profileVideoMarkup} from '../../accounts/profile_management/components/profile_video_markup.js';
 import {profileGallery,profileRows,profileBadge} from '../../accounts/profile_management/components/photos.js';
 export async function renderInteractions({view,ctx,state,user,filter,call,current,useEmulators,ui}){
@@ -12,35 +14,45 @@ export async function renderInteractions({view,ctx,state,user,filter,call,curren
  return html;
 }
 
-export async function renderDateDetails({view,ctx,state,user,filter,call,current,useEmulators,ui}){
- const {E,form,fields,inpt,select,btn,tag,fmt,rowDates,actionForm,T,PAY,OPEN,PRE}=ui;
- let html='';
-
-   const d=await call('getMyRelatedDate',{dateId:ctx.dateId});if(!current())return "";ctx.date=d;
-   html='<h1>'+E(d.customDateType||d.dateType)+'</h1><p>'+E(fmt(d.startsAt,d.timeZone))+(d.area?' · '+E(d.area):'')+' '+tag(d.state)+tag(d.status)+'</p><p>'+E(d.venue?.venue||'')+' '+E(d.venue?.address||'')+'</p>'+
-   (d.locationNote?'<p class="date-location-note"><strong>Location note:</strong> '+E(d.locationNote)+'</p>':'')+'<p>'+E(d.comment)+'</p>';
-   if(d.viewerIsHost){
-     if(!d.area&&['active','applied'].includes(d.state))html+='<p>This listing is hidden from Discovery until its neighbourhood is verified.'+(d.locked?' This listing can no longer be edited.':' Edit the date to choose a neighbourhood.')+'</p>';
-     if(!d.locked&&['active','applied'].includes(d.state))html+=btn('editDate','Edit date');
-     if(['active','applied','accepted','confirmed'].includes(d.state)&&Date.now()<d.startsAt)html+=actionForm('Cancel date','cancelDate');
-     if(['active','applied'].includes(d.state))html+=form('invite',inpt('guestId','Invite by account ID','','required')+inpt('message','Optional note'),'Invite');
-     const r=await call('listDateApplicants',{dateId:d.dateId});
-     for(const p of r.items){
-       html+='<article class="card"><strong>'+E(p.displayName)+'</strong> '+tag(p.status)+'<div class="actions">'+btn('guestProfile','View profile','data-guest="'+E(p.guestId)+'"')+btn('chat','View thread','data-guest="'+E(p.guestId)+'"')+'</div>'+
-        (p.status==='applied'&&['active','applied'].includes(d.state)?actionForm('Accept for 1 token','acceptApplicant',p.guestId):'')+'</article>';
-     }
-   }else{
-     if(d.state==='accepted'&&d.status==='accepted')html+='<p>The exact venue appears after you confirm.</p><p>Confirm by '+E(fmt(d.cutoff,d.timeZone))+'.</p>'+actionForm('Confirm for 1 token','confirmDate')+actionForm('Decline','declineAcceptance');
-     if(d.state==='confirmed'&&d.status==='confirmed')html+=actionForm('Cancel date','cancelDate');
-     if(d.status==='invited'&&['active','applied'].includes(d.state))html+=actionForm('Apply','applyForDate')+actionForm('Decline invitation','declineInvitation');
-     html+=btn('chat','View thread','data-guest="'+E(user.uid)+'"')+btn('block','Review block','data-guest="'+E(d.hostUid)+'"')+btn('reportDate','Report date');
-   }
-
-   if(['confirmed','completed','cancelled'].includes(d.state)&&(d.viewerIsHost||d.status==='confirmed'||d.status==='cancelled')){
-     html+='<div data-date-sharing="'+E(d.dateId)+'" data-date-state="'+E(d.state)+'" aria-live="polite"></div>';
-   }
-
- return html;
+const open=d=>['active','applied'].includes(d.state)&&Date.now()<d.cutoff;
+const eligibleGender=(gender,openTo)=>openTo==='Both'||openTo==='Men'&&gender==='Man'||openTo==='Women'&&gender==='Woman';
+async function favoritesForDate(call,d,existing){
+ const contacts=[];let after;do{const page=await connectionCall(call,'listFavorites',after?{after}:{});contacts.push(...page.items);after=page.next;}while(after);
+ return contacts.filter(p=>!existing.has(p.targetUid)&&eligibleGender(p.gender,d.openTo));
+}
+export async function renderDateDetails({ctx,state,user={uid:''},call,current,ui}){
+ const {E,form,inpt,btn,tag,fmt,actionForm}=ui;
+ const d=await call('getMyRelatedDate',{dateId:ctx.dateId});if(!current())return '';ctx.date=d;
+ const me=user.uid,host=d.viewerIsHost,active=open(d),cutoff=Date.now()<d.cutoff,peopleRows=[];
+ if(host){let before;do{const r=await call('listDateApplicants',{dateId:d.dateId,...(before?{before}:{})});peopleRows.push(...r.items);before=r.next;}while(before);}
+ const guestId=host?(peopleRows.some(p=>p.guestId===ctx.guestId)?ctx.guestId:d.selectedGuest&&peopleRows.some(p=>p.guestId===d.selectedGuest)?d.selectedGuest:peopleRows[0]?.guestId):me;
+ if(guestId)ctx.guestId=guestId;
+ const applicant=peopleRows.find(x=>x.guestId===guestId);
+ let thread=null;
+ if(guestId){try{thread=await call('listDateMessages',{dateId:d.dateId,guestId,...(ctx.before?{before:ctx.before}:{})});if(!Array.isArray(thread.messages))thread=null;}catch(e){if(e.code!=='functions/not-found'&&e.code!=='not-found')throw e;}}
+ if(!current())return '';
+ const title=E(d.customDateType||d.dateType||'Date'),context={me,dateId:d.dateId,guestId,hostUid:d.hostUid};
+ const own={uid:me,displayName:state?.draft?.displayName||'You',photo:!!state?.draft?.photos?.length,available:true};
+ const fallback=[host?own:{uid:d.hostUid,displayName:d.host?.displayName||'Host',photo:!!d.host?.photo,available:true},host?(applicant?{uid:applicant.guestId,displayName:applicant.displayName,photo:applicant.photo,available:applicant.profileAvailable}:null):own].filter(Boolean);
+ const persons=thread?.people??fallback;
+ let html='<h1>'+title+'</h1><div class="unified-date"><section class="panel date-summary"><h2>Date and time</h2><p>'+E(fmt(d.startsAt,d.timeZone))+'</p><p>'+tag(dateLabel(dateDisplayState(d)))+(needsDateAction(d)?'<span class="attention-badge">Action Required</span>':'')+'</p>'+
+ (d.venue?'<p>'+E(d.venue.venue||'')+' '+E(d.venue.address||'')+'</p>':'')+
+ (d.locationNote?'<p class="date-location-note"><strong>Location note:</strong> '+E(d.locationNote)+'</p>':'')+(d.comment?'<p>'+E(d.comment)+'</p>':'')+(!host&&d.status==='accepted'?'<p>The exact venue appears after you confirm.</p><p>Confirm by '+E(fmt(d.cutoff,d.timeZone))+'.</p>':'')+'</section>'+
+ '<section class="panel"><h2>Participants</h2>'+persons.map(p=>participantRow(p,context)).join('')+(!guestId?'<p class="fine">Waiting for an applicant.</p>':'')+'</section>';
+ if(host&&peopleRows.length>1)html+='<section class="panel"><h2>Applicants and invitations</h2><p class="fine">Select a participant to see their private thread here.</p>'+peopleRows.map(p=>'<div class="applicant-row">'+btn('selectThread',p.displayName,'data-guest="'+E(p.guestId)+'" aria-pressed="'+(p.guestId===guestId)+'"')+tag(dateLabel(p.status))+(active&&p.status==='applied'?'<span class="attention-badge">Action Required</span>':'')+'</div>').join('')+'</section>';
+ let controls='';
+ if(host&&active&&applicant?.status==='applied')controls+=actionForm('Accept for 1 token','acceptApplicant',guestId);
+ if(!host&&cutoff&&d.state==='accepted'&&d.status==='accepted')controls+=actionForm('Confirm for 1 token','confirmDate')+actionForm('Decline','declineAcceptance');
+ if(!host&&active&&d.status==='invited')controls+=actionForm('Apply','applyForDate')+actionForm('Decline invitation','declineInvitation');
+ html+='<section class="conversation-panel"><h2>Conversation</h2>'+(thread?chatView(thread,me,d.dateId):'<div class="thread date-thread"><p class="empty">Date updates will appear here.</p></div>')+
+ (thread?.next?btn('older','Older messages','data-cursor="'+E(JSON.stringify(thread.next))+'"'):'')+(controls?'<div class="thread-actions">'+controls+'</div>':'')+
+ (thread?.canPost?'<div class="thread-actions">'+form('completed',inpt('text','One post-date message','','required maxlength="600"')+'<label>Optional photo<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>','Post entry')+'</div>':'')+'</section>';
+ if(['confirmed','completed','cancelled'].includes(d.state)&&(host||d.status==='confirmed'||d.status==='cancelled'))html+='<div data-date-sharing="'+E(d.dateId)+'" data-date-state="'+E(d.state)+'" aria-live="polite"></div>';
+ if(host&&active&&!d.locked)html+=btn('editDate','Edit date');
+ if(host&&active){html+='<details class="panel invite-contacts"><summary>Invite Contacts</summary>';try{const contacts=await favoritesForDate(call,d,new Set(peopleRows.map(p=>p.guestId)));html+=contacts.length?form('invite',contacts.map(p=>'<label class="contact-choice"><input type="checkbox" name="guestId" value="'+E(p.targetUid)+'"> '+E(p.displayName)+'</label>').join('')+inpt('message','Optional note','','maxlength="600"'),'Invite selected contacts'):'<p>No eligible Favorites to invite.</p>';}catch{html+='<p>Contacts are temporarily unavailable.</p>';}html+='</details>';}
+ const canCancel=host?(active||d.state==='accepted'&&cutoff||d.state==='confirmed'&&Date.now()<d.startsAt):(cutoff&&['invited','applied','accepted'].includes(d.status)&&['active','applied','accepted'].includes(d.state)||d.state==='confirmed'&&d.status==='confirmed'&&Date.now()<d.startsAt);
+ if(canCancel)html+='<div class="cancel-date">'+actionForm('Cancel Date','cancelDate')+'</div>';
+ return html+'</div>';
 }
 
 export async function renderGuestProfile({view,ctx,state,user,filter,call,current,useEmulators,ui}){
@@ -48,7 +60,7 @@ export async function renderGuestProfile({view,ctx,state,user,filter,call,curren
  let html='';
 
    const p=await call('getApplicantProfile',{dateId:ctx.date.dateId,guestId:ctx.guestId});
-   html='<h1>Profile</h1><div class="original-layout"><section class="panel">'+
+   html='<h1>Profile</h1><div class="original-layout"><section class="panel">'+btn('backToProfiles','Back to date')+
     profileGallery(p.photos.map((_,i)=>i),()=> 'data-guest="'+E(ctx.guestId)+'" data-date-photo="'+E(ctx.date.dateId)+'"','Applicant',p.photoVerified)+
     profileVideoMarkup(E,{uid:ctx.guestId})+'<h2 class="profile-name">'+E(p.displayName)+'</h2>'+profileBadge(p.profileVerified)+profileRows(p,E)+
     connectionActions(ui,{dateId:ctx.date.dateId,guestId:ctx.guestId})+'<div class="actions">'+btn('reportProfile','Report profile')+'</div></section></div>';

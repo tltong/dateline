@@ -53,3 +53,34 @@ nav a{color:var(--ink);text-decoration:none;border:1px solid var(--line);border-
 .verify-dialog [aria-pressed=true]{outline:2px solid currentColor}
 .profile-slide{position:relative}
 .profile-slide [data-photo-verified]{position:absolute;inset:auto .5rem .5rem auto}
+
+/* Unified navigation and conversation */
+header{position:sticky;top:0;z-index:20;gap:.5rem;padding-block:.65rem}
+#nav{display:flex;flex:1;flex-wrap:nowrap;gap:.35rem;overflow-x:auto;scrollbar-width:thin}
+#nav a{white-space:nowrap;flex:none;font-size:.9rem;padding:.45rem .55rem}
+#nav a[aria-current=page]{background:var(--brand);color:white}
+.nav-badge,.unread-badge,.attention-badge{display:inline-flex;align-items:center;background:#f9e2b8;color:#633803;border-radius:1rem;padding:.12rem .55rem;font-size:.8rem;font-weight:700;margin-inline-start:.25rem}
+.nav-badge{background:#b42318;color:white;padding:.12rem .4rem}
+.unread-badge{background:#d6eee3;color:#175b40}
+.date-list-toolbar{display:flex;justify-content:flex-end;margin-bottom:.75rem}
+.subtabs{display:flex;gap:.5rem;margin:0 0 1rem;border-bottom:1px solid var(--line)}
+.subtabs a{flex:1;text-align:center;padding:.65rem;text-decoration:none;color:var(--ink);border-bottom:3px solid transparent}
+.subtabs a[aria-current=page]{border-color:var(--brand);font-weight:700}
+.date-list{display:grid;gap:.45rem}.date-list .card{margin:0}.date-list .card h3{margin-top:0}.action-required{border-left:4px solid #b45309}
+.optional-filters summary,.invite-contacts summary{cursor:pointer;font-weight:650;padding:.4rem 0}.optional-filters .fields{padding:.5rem 0}
+.unified-date{max-width:43rem;margin:auto}.date-summary h2,.conversation-panel h2,.unified-date .panel h2{font-size:1.1rem;margin:.1rem 0 .65rem}
+.participant-row,.applicant-row{display:flex;align-items:center;gap:.65rem;margin:.55rem 0}.participant-row a{color:var(--brand);font-weight:600}
+.chat-avatar{position:relative;display:grid;place-items:center;background:#c7d9d1;color:#174c3b;border-radius:50%;width:2.3rem;height:2.3rem;flex:0 0 2.3rem;overflow:hidden;font-weight:bold}
+.chat-avatar-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.chat-avatar-image:not([src]){display:none}.avatar-link{display:inline-flex;flex:none;border-radius:50%;text-decoration:none}
+.conversation-panel{border:1px solid #d6dfd8;border-radius:.8rem;overflow:hidden;margin-bottom:1rem;background:#e8e2d9}.conversation-panel h2{background:#075e54;color:white;padding:.8rem;margin:0}
+.date-thread{background-color:#efeae2;background-image:radial-gradient(#d8d3ca 1px,transparent 1px);background-size:18px 18px;padding:.65rem;min-height:8rem}
+.chat-row{display:flex;gap:.4rem;align-items:flex-end;justify-content:flex-start}.chat-row.outgoing{flex-direction:row-reverse}
+.chat-row .bubble{position:relative;background:#fff;max-width:min(80%,32rem);border-radius:.7rem .7rem .7rem .15rem;box-shadow:0 1px 1px #0002;margin:0}.chat-row.outgoing .bubble{background:#d9fdd3;border-radius:.7rem .7rem .15rem .7rem}
+.chat-row .bubble small{display:block;text-align:right;font-size:.7rem;color:#54656f;margin-top:.25rem}
+.thread-event{justify-self:center;background:#fff4c1;color:#52514a;padding:.35rem .6rem;border-radius:.4rem;font-size:.82rem;text-align:center}.thread-event time{display:block;font-size:.7rem;color:#6b6b60}
+.thread-actions{padding:.65rem;background:#e8e2d9}.thread-actions form{border-color:#d1d9d1;margin-bottom:.5rem}.thread-actions button[type=submit]{background:#087e69;border-color:#087e69}
+.message-menu summary{display:inline;cursor:pointer;color:#54656f;list-style:none}.message-menu button{font-size:.75rem}
+.contact-choice{display:flex;align-items:center;gap:.5rem;padding:.35rem 0}.contact-choice input,.main-photo-choice input{width:auto;min-width:auto}
+.main-photo-choice{display:flex;align-items:center;justify-content:center;gap:.3rem;font-size:.75rem}.main-photo-choice[hidden]{display:none}
+.cancel-date button[type=submit]{background:#a32828;border-color:#a32828}
+@media(max-width:600px){header{display:block;padding:.45rem .55rem}header .brand{display:block;font-size:1.05rem;margin-bottom:.35rem}#nav{gap:.2rem}#nav a{flex:1 1 0;min-width:0;white-space:normal;text-align:center;font-size:.75rem;padding:.42rem .2rem}main{padding:.75rem}.chat-row .bubble{max-width:calc(100% - 3rem)}}

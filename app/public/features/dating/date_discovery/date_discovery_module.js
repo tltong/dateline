@@ -5,7 +5,12 @@ export async function renderDiscovery({view,ctx,state,user,filter,call,current,u
  const {E,form,fields,inpt,select,btn,tag,fmt,rowDates,actionForm,T,PAY,OPEN,PRE}=ui;
  let html='';
 
-   const r=await call('listDiscoverableDates',filter);
+   filter.country=state.draft?.country||filter.country;
+   if(!state.draft?.country)return '<h1>Discovery</h1><p>Set your country in Profile to find dates.</p>';
+   const cities=new Set();let after=null;
+   do{const page=await call('listDiscoverableDates',{country:filter.country,city:'',...(after?{after}:{})});if(!current())return '';for(const city of page.cities??[])cities.add(city);after=page.next;}while(after);
+   if(!cities.has(filter.city))filter.city='';
+   const r=filter.city?await call('listDiscoverableDates',filter):{dates:[],next:null};
    if(!current())return "";
    ctx.pageCount=1;
    const restored=ctx.restoreDiscovery;
@@ -15,10 +20,10 @@ export async function renderDiscovery({view,ctx,state,user,filter,call,current,u
      r.dates.push(...page.dates);r.next=page.next;ctx.pageCount++;
    }
    ctx.cursor=r.next;ctx.matching=r.dates;
-   html='<h1>Discovery</h1>'+form('filters',fields(inpt('city','City',filter.city,'required')+inpt('country','Country code',filter.country,'required maxlength="2"')+
-     inpt('from','From',filter.fromDisplay||'','type="date"')+inpt('to','To',filter.toDisplay||'','type="date"')+
-     select('dateType','Date Type',T,filter.dateType)+select('whoPays','Who Pays',PAY,filter.whoPays)+select('prestige','Prestige',PRE,filter.prestige)+select('openTo','Open To',OPEN,filter.openTo)),
-     'Filter')+'<div id="results" class="grid">'+rowDates(r.dates,'datePreview')+'</div><div id="more">'+(r.next?btn('more','More dates'):'')+'</div>';
+   html='<h1>Discovery</h1><p class="fine">'+E(({MY:'Malaysia',SG:'Singapore'})[filter.country]??filter.country)+'</p>'+form('filters',
+     select('city','City',[...cities].sort((a,b)=>a.localeCompare(b)),filter.city,true)+
+     '<details class="optional-filters"'+(['fromDisplay','toDisplay','dateType','whoPays','prestige'].some(k=>filter[k])?' open':'')+'><summary>Filters</summary>'+fields(inpt('from','From',filter.fromDisplay||'','type="date"')+inpt('to','To',filter.toDisplay||'','type="date"')+select('dateType','Date Type',T,filter.dateType)+select('whoPays','Who Pays',PAY,filter.whoPays)+select('prestige','Prestige',PRE,filter.prestige))+'</details>',
+     'Apply filters')+'<div id="results" class="grid">'+(filter.city?rowDates(r.dates,'datePreview'):'<p class="empty">'+(cities.size?'Choose a city to find dates.':'No compatible dates are available right now.')+'</p>')+'</div><div id="more">'+(r.next?btn('more','More dates'):'')+'</div>';
 
  return html;
 }
