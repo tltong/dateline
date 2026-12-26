@@ -1,30 +1,9 @@
 {
   "mode": "release",
   "functions": [
-    "saveProfileDraft",
-    "completeProfile",
-    "updateMyProfile",
-    "createDate",
-    "updateMyDate",
-    "listDiscoverableDates",
-    "getDiscoverableDate",
-    "getDiscoveryHostProfile",
-    "getDateProfilePhoto",
-    "listMyDates",
-    "listMyInteractions",
-    "listDateApplicants",
-    "inviteToDate",
-    "applyForDate",
-    "acceptApplicant",
-    "confirmDate",
-    "declineAcceptance",
-    "declineInvitation",
-    "cancelDate",
-    "advanceDateLifecycle",
-    "postCompletedDateEntry",
-    "listDateMessages",
-    "countUnreadNotifications",
-    "datelineApi"
+    "blockUser",
+    "deleteMyAccount",
+    "moderateReport"
   ],
-  "request": "User-approved Dateline UI redesign backend phase 1; keep old Hosting until backend verification"
+  "request": "User-approved Dateline UI redesign backend phase 2; preserve old Hosting until backend verification"
 }
