@@ -4,7 +4,6 @@ const {need,AppError}=require('../../../shared/errors');
 const {accounts,drafts,profiles,requireEligible}=require('../onboarding/onboarding_module');
 const {verificationPath,currentBadges,badgeView}=require('./verification_records');
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
-const CONSENT_NOTICE_VERSION='photo-verification-v1';
 const SESSION_MS=150_000, MIN_INTERVAL_MS=12_000, PER_USER_DAY=5, PROJECT_DAY=200;
 const genericUnavailable=()=>new AppError('unavailable','Photo verification is temporarily unavailable. Please try again.');
 function feature({store,media,clock,provider,enabled}){
@@ -16,13 +15,10 @@ function feature({store,media,clock,provider,enabled}){
    return {profile,draft};
  }
  return {
-   async startPhotoVerification(u,{photoId,consentNoticeVersion}){
+   async startPhotoVerification(u,{photoId}){
      need(enabled(u),'failed-precondition','Photo verification is not available.');
      need(typeof photoId==='string'&&uuid.test(photoId),'invalid-argument','Choose a saved profile photo.');
-     // Older clients remain compatible; the updated UI sends the version on explicit consent.
-     need(consentNoticeVersion===undefined||consentNoticeVersion===CONSENT_NOTICE_VERSION,'invalid-argument','Read the current verification notice.');
      const path=verificationPath(u),key=randomUUID(),at=clock(),day=Math.floor(at/86400000);
-     const consent=consentNoticeVersion?{noticeVersion:consentNoticeVersion,acceptedAt:at}:null;
      const costPath='photoVerificationLimits/'+day;
      await store.atomic(async t=>{
        await current(t,u,photoId);
@@ -34,7 +30,7 @@ function feature({store,media,clock,provider,enabled}){
        const total=(await t.get(costPath))?.count??0;
        need(total<PROJECT_DAY,'resource-exhausted','Photo verification has reached its daily limit.');
        t.set(costPath,{count:total+1});
-       t.set(path,{...record,day,attempts:count+1,lastStart:at,...(consent?{lastConsent:consent}:{}),attempt:{key,photoId,expiresAt:at+SESSION_MS,status:'starting',...(consent?{consent}:{})}});
+       t.set(path,{...record,day,attempts:count+1,lastStart:at,attempt:{key,photoId,expiresAt:at+SESSION_MS,status:'starting'}});
      });
      let awsSessionId,credentials,region;
      try{
@@ -81,7 +77,7 @@ function feature({store,media,clock,provider,enabled}){
            if(profile)t.set(profiles(u),{...profile,verifiedPhotos:verified});
          }
          const attempt=status==='pending'?{...a,status:'ready'}:
-           {key:a.key,photoId:a.photoId,status,expiresAt:a.expiresAt,...(a.consent?{consent:a.consent}:{})};
+           {key:a.key,photoId:a.photoId,status,expiresAt:a.expiresAt};
          t.set(path,{...record,verified,attempt});
          return {status};
        });
