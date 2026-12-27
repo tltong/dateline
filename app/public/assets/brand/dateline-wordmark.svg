@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 48" width="210" height="48" role="img" aria-label="Dateline">
+  <rect x="2" y="4" width="40" height="40" rx="12" fill="#6E2C54"/>
+  <path d="M22 35s-8.5-6.6-8.5-13a8.5 8.5 0 1 1 17 0c0 6.4-8.5 13-8.5 13Z" fill="none" stroke="#FCF7F9" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M22 25.5s-3.5-2.2-3.5-4.3a1.9 1.9 0 0 1 3.5-1.1 1.9 1.9 0 0 1 3.5 1.1c0 2.1-3.5 4.3-3.5 4.3Z" fill="#FCF7F9"/>
+  <text x="54" y="33" font-family="Georgia, 'Times New Roman', serif" font-size="28" font-weight="700" fill="#6E2C54" letter-spacing="-0.02em">Dateline</text>
+</svg>

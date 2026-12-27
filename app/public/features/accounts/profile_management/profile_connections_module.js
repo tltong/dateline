@@ -18,7 +18,7 @@ export async function loadConnectionActions(node,{call,ui,current}){
   node.innerHTML=ui.btn('toggleFavorite',r.favorite?'Remove favorite':'Add to Favorites','aria-pressed="'+!!r.favorite+'"')+
    ui.btn('block','Block profile','data-guest="'+ui.E(r.targetUid)+'"');
  }catch{
-  if(current())node.textContent='Profile actions are unavailable.';
+  if(current())node.innerHTML=ui.btn('retryProfileActions','Load Favorite and Block actions');
  }
 }
 export const connectionContext=node=>Object.fromEntries(['dateId','guestId','targetUid'].filter(k=>node.dataset[k]).map(k=>[k,node.dataset[k]]));
@@ -27,7 +27,7 @@ export async function renderConnections({view,ctx,call,ui,current}){
  const {E,btn}=ui, favorites=view==='favorites';
  const r=await connectionCall(call,favorites?'listFavorites':'listBlocked',ctx.before?{after:ctx.before}:{});
  if(!current())return '';
- const list=r.items.map(item=>'<article class="card contact-card"><div class="contact-avatar">'+icon('person')+(favorites?'<img alt="" data-contact-photo="'+E(item.targetUid)+'">':'')+'</div><h2>'+E(item.displayName)+'</h2>'+
+ const list=r.items.map(item=>'<article class="card contact-card"><div class="contact-avatar">'+icon('person')+(favorites?'<img alt="" data-contact-photo="'+E(item.targetUid)+'" data-index="'+E(item.mainPhotoIndex??0)+'">':'')+'</div><h2>'+E(item.displayName)+'</h2>'+
   (favorites?(item.city?'<p>'+E(item.city)+'</p>':'')+
     '<a href="'+E(pageHref('favoriteProfile',{targetUid:item.targetUid}))+'">View profile</a>':
     btn('unblockContact','Unblock','data-id="'+E(item.targetUid)+'"'))+'</article>').join('');
@@ -49,5 +49,5 @@ export async function renderConnectionProfile({view,ctx,call,ui,current}){
    profileGallery(p.photos,()=>saved?'data-favorite-photo="'+E(ctx.targetUid)+'"':'data-date-photo="'+E(ctx.dateId)+'"','Profile',p.photoVerified)+
    profileVideoMarkup(E,saved?{uid:ctx.targetUid}:{dateId:ctx.dateId})+
    '</div><div class="profile-info"><h2 class="profile-name">'+E(p.displayName)+'</h2>'+profileBadge(p.profileVerified)+profileRows(p,E)+
-   connectionActions(ui,context)+'</div></div></div>';
+   connectionActions(ui,context)+'</div></div>'+(saved?'':'<section class="panel hosted-dates"><h2>Hosted dates</h2><div class="grid discovery-grid">'+(p.hostedDates?.length?ui.rowDates(p.hostedDates,'datePreview'):'<p class="fine">No other available dates.</p>')+'</div></section>')+'</div>';
 }

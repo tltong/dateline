@@ -1,0 +1,146 @@
+/* Dateline Design System — Tokens & Base Components
+ * Evolving the InstaDate2 blush/plum palette (#fbf5f8 / #71335a)
+ * Pair with Playfair Display / Lora (serif headings) + Inter (UI body)
+ */
+
+:root {
+  /* Brand & Surfaces */
+  --dl-bg: #FCF7F9;
+  --dl-surface: #FFFFFF;
+  --dl-surface-tint: #F6ECF1;
+  --dl-plum: #6E2C54;
+  --dl-plum-hover: #572142;
+  --dl-plum-deep: #4B1D39;
+  --dl-champagne: #C99A7E;
+
+  /* Typography */
+  --dl-text: #1F1829;
+  --dl-text-muted: #655C71;
+  --dl-border: #E8DCE5;
+
+  /* Semantic Badges */
+  --dl-pill-bg: #F0E4EE;
+  --dl-pill-text: #4F2A45;
+  --dl-success-bg: #E7F4ED;
+  --dl-success-text: #1F6B45;
+  --dl-warning-bg: #FDF3E1;
+  --dl-warning-text: #8C5B12;
+  --dl-danger: #B43E4E;
+
+  /* Fonts */
+  --dl-font-display: "Playfair Display", Georgia, serif;
+  --dl-font-sans: "Inter", system-ui, -apple-system, sans-serif;
+
+  /* Shape & Elevation */
+  --dl-radius-sm: 8px;
+  --dl-radius-md: 12px;
+  --dl-radius-lg: 16px;
+  --dl-radius-pill: 999px;
+  --dl-shadow-card: 0 4px 16px rgba(110, 44, 84, 0.06);
+  --dl-shadow-nav: 0 1px 0 var(--dl-border);
+
+  /* Layout */
+  --dl-max-width: 1120px;
+}
+
+body {
+  margin: 0;
+  background: var(--dl-bg);
+  color: var(--dl-text);
+  font-family: var(--dl-font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.dl-heading {
+  font-family: var(--dl-font-display);
+  color: var(--dl-plum);
+  letter-spacing: -0.02em;
+}
+
+.dl-nav {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: var(--dl-surface);
+  box-shadow: var(--dl-shadow-nav);
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.dl-nav-pill {
+  padding: 8px 16px;
+  border-radius: var(--dl-radius-pill);
+  border: 1px solid var(--dl-border);
+  background: var(--dl-surface);
+  color: var(--dl-text);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.dl-nav-pill.is-active {
+  background: var(--dl-plum);
+  border-color: var(--dl-plum);
+  color: #FFFFFF;
+}
+
+.dl-card {
+  background: var(--dl-surface);
+  border: 1px solid var(--dl-border);
+  border-radius: var(--dl-radius-lg);
+  padding: 20px;
+  box-shadow: var(--dl-shadow-card);
+}
+
+.dl-btn-primary {
+  background: var(--dl-plum);
+  color: #FFFFFF;
+  border: none;
+  border-radius: var(--dl-radius-md);
+  padding: 10px 18px;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.dl-btn-primary:hover {
+  background: var(--dl-plum-hover);
+}
+
+.dl-btn-secondary {
+  background: var(--dl-surface);
+  color: var(--dl-plum);
+  border: 1px solid var(--dl-border);
+  border-radius: var(--dl-radius-md);
+  padding: 10px 18px;
+  font-weight: 500;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.dl-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--dl-pill-bg);
+  color: var(--dl-pill-text);
+  padding: 4px 10px;
+  border-radius: var(--dl-radius-pill);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.dl-icon {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  flex-shrink: 0;
+}
+
+/* Locally hosted Latin subsets; other scripts fall back to system fonts. */
+@font-face{font-family:Inter;src:url('/assets/fonts/inter-latin.woff2') format('woff2');font-style:normal;font-weight:100 900;font-display:swap}
+@font-face{font-family:'Playfair Display';src:url('/assets/fonts/playfair-display-latin.woff2') format('woff2');font-style:normal;font-weight:400 900;font-display:swap}

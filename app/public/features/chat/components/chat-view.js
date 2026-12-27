@@ -3,7 +3,7 @@ const escape=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
 const events={apply:'Application submitted',invite:'Invitation sent',declineInvite:'Invitation declined',accept:'Application accepted',decline:'Acceptance declined',confirm:'Date confirmed',cancel:'Date cancelled',withdraw:'Participation cancelled',closed:'Application closed',expired:'Date expired',completed:'Date completed',completed_entry:'Post-date entry'};
 function avatar(person,{me,dateId,guestId,hostUid}){
  const uid=person.uid,isMe=uid===me,profile=person.available!==false&&!isMe&&uid,label=escape(person.displayName||'Participant');
- const image=person.photo?'<img class="chat-avatar-image" alt="" '+(isMe?'data-profile-image data-own-photo':'data-date-photo="'+escape(dateId)+'"'+(uid===hostUid?'':' data-guest="'+escape(guestId)+'"'))+' data-index="0">':'';
+ const image=person.photo?'<img class="chat-avatar-image" alt="" '+(isMe?'data-profile-image data-own-photo':'data-date-photo="'+escape(dateId)+'"'+(uid===hostUid?'':' data-guest="'+escape(guestId)+'"'))+' data-index="'+escape(person.mainPhotoIndex??0)+'">':'';
  const a='<span class="chat-avatar" aria-hidden="true"><span>'+label.slice(0,1)+'</span>'+image+'</span>';
  return profile?'<a class="avatar-link" aria-label="View profile of '+label+'" href="'+escape(pageHref(uid===hostUid?'hostProfile':'guestProfile',{dateId,guestId:uid===hostUid?undefined:guestId}))+'">'+a+'</a>':a;
 }

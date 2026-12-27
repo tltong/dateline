@@ -19,7 +19,7 @@ test('checkout return shows credit only when server reports it, and offers back 
  const values={getMyTokenWallet:{balance:0,testCheckout:true},listMyTokenTransactions:[],listTokenPacks:[{id:'one',tokens:1,amountMinor:150}],getMyPaymentStatus:{status:'pending'}};
  const ui={E:String,btn:(a,t)=>t},ctx={orderId:'one',checkout:'success',dateId:'date1'};
  const render=()=>renderWallet({ctx,call:n=>values[n],ui});
- assert.match(await render(),/Waiting for Stripe.*Back to date.*Buy test tokens/);
+ assert.match(await render(),/Waiting for purchase confirmation.*Back to date.*Buy test tokens/);
  values.getMyPaymentStatus={status:'credited',tokens:1};values.getMyTokenWallet.balance=1;
- assert.match(await render(),/1 test token\(s\) added.*Back to date/);
+ assert.match(await render(),/1 test tokens added.*Back to date/);
 });

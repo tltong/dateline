@@ -15,10 +15,10 @@ const expiryText=(ui,item)=>(item.status==='concluded'||item.expiryAfterConclusi
  'If you do not conclude, the link expires '+ui.E(ui.fmt(item.expiresAt,item.timeZone))+'. New links remain active for seven days after conclusion.';
 function linkSection(ui,item){
  const {E,btn}=ui;
- if(item.token)return '<p class="fine">Share this link in advance with someone you trust. '+expiryText(ui,item)+'</p><div class="actions">'+linkButtons(ui,item)+'</div>';
+ if(item.token)return '<p class="fine">This link contains date details and check-ins. Share it with someone you trust. '+expiryText(ui,item)+'</p><div class="actions">'+linkButtons(ui,item)+'</div>';
  if(item.hasLink)return '<p class="fine">Link expired.</p>';
  if(!item.canCreate)return '';
- return '<p>Share the date details, both participants’ display names and profile photos, and your check-ins with someone you trust. Anyone who gets the link can open it. It cannot be closed early. '+expiryText(ui,item)+'</p>'+
+ return '<p>This link contains date details, profile photos and check-ins. Share with someone you trust. Anyone who gets the link can open it. It cannot be closed early. '+expiryText(ui,item)+'</p>'+
   btn('createSafetyLink','Create safety link',idAttr(E,item.dateId));
 }
 const photoInput='<label class="safety-photo-label">Optional photo<input type="file" data-safety-photo accept="image/jpeg,image/png,image/webp"></label>';
@@ -57,7 +57,7 @@ export async function renderActiveCard(a,{call,current,ui}){
  }catch{/* Still permit check-ins when venue lookup is offline. */}
  if(!current())return '';
  const person=a.participant;
- const portrait=person?.photo?'<img class="chat-avatar-image" alt="" data-date-photo="'+E(a.dateId)+'" data-index="0"'+(a.viewerIsHost?' data-guest="'+E(a.guestId)+'"':'')+'>':'';
+ const portrait=person?.photo?'<img class="chat-avatar-image" alt="" data-date-photo="'+E(a.dateId)+'" data-index="'+E(person.mainPhotoIndex??0)+'"'+(a.viewerIsHost?' data-guest="'+E(a.guestId)+'"':'')+'>':'';
  return '<section class="panel active-date-card" aria-label="Active Date"><h2>Active Date</h2><div class="active-date-person">'+
  (portrait?'<span class="chat-avatar">'+portrait+'</span>':'')+'<div><strong>'+E(person?.displayName||'Participant')+'</strong><p>'+E(a.dateType)+' · '+E(fmt(a.startsAt,a.timeZone))+'</p></div></div>'+
  '<p>'+E(where)+'</p>'+ (a.lastCheckIn?'<p class="fine">Last check-in: '+E(fmt(a.lastCheckIn.at,a.timeZone))+(a.lastCheckIn.locationShared?' · GPS shared':' · Location not shared')+'</p>':'<p class="fine">No check-ins yet.</p>')+

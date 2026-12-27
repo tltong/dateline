@@ -26,7 +26,7 @@ const byPath=new Map(Object.entries(pages).map(([view,path])=>[path,view]));
 const identifier=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(value)?value:null;
 const stamp=value=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=0?value:null;
 const text=value=>typeof value==='string'?value.slice(0,120):'';
-const filters=['city','country','fromDisplay','toDisplay','dateType','whoPays','prestige','openTo'];
+const filters=['city','country','fromDisplay','toDisplay','dateType','whoPays','prestige','hostGender','openTo'];
 const filterDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)?v:'';
 export function pageHref(view,context={}){
  const path=pages[view];
