@@ -39,7 +39,7 @@ test('shared video loading appears immediately and private clip conversion yield
 test('verification choices use saved photo thumbnails and short consent text',async()=>{
  const s=await read('features/accounts/photo_verification/verification_ui.js');
  assert.match(s,/verify your photo with a live selfie/i);assert.match(s,/verify-photo-choice/);assert.match(s,/expectedPhotoId:item.id/);
- assert.match(s,/href="\/privacy\/photo-verification.html"/);assert.match(s,/Agree &amp; open camera/);assert.match(s,/consentNoticeVersion:VERIFICATION_CONSENT_NOTICE/);assert.doesNotMatch(s,/About this optional check|Amazon Web Services|verify-privacy|sent to our verification provider/);
+ assert.match(s,/href="\/privacy\/photo-verification.html"/);assert.match(s,/Agree &amp; open camera/);assert.match(s,/call\('startPhotoVerification',\{photoId:item.id\}\)/);assert.doesNotMatch(s,/About this optional check|Amazon Web Services|verify-privacy|sent to our verification provider/);
  const notice=await read('privacy/photo-verification.html');assert.match(notice,/Facial biometric processing/);assert.match(notice,/AWS Rekognition/);assert.match(notice,/Bahasa Melayu/);
  const app=await read('app.js');assert.match(app,/not a full identity or safety check/);
 });

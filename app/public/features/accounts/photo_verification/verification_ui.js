@@ -1,6 +1,5 @@
 const cameraUrl=new URL('../../../utils/camera/dist/liveness-camera.js',import.meta.url);
 const cameraStyle=new URL('../../../utils/camera/dist/liveness-camera.css',import.meta.url);
-export const VERIFICATION_CONSENT_NOTICE='photo-verification-v1';
 const allowed=new Set(['image/jpeg','image/png','image/webp']);
 function loadCamera(){
   if(!document.querySelector('link[data-liveness-style]')){
@@ -87,7 +86,7 @@ export function attachPhotoVerification(root,{state,call,onVerified,load=loadCam
       try{
         // Load the SDK before creating the short-lived AWS session.
         const sdk=await load();if(!current())return;
-        const session=await call('startPhotoVerification',{photoId:item.id,consentNoticeVersion:VERIFICATION_CONSENT_NOTICE});if(!current())return;
+        const session=await call('startPhotoVerification',{photoId:item.id});if(!current())return;
         start.hidden=true;status.textContent='';
         dispose=sdk.mountLivenessCamera(cam,session,{
           onCancel:close,
