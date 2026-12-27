@@ -331,7 +331,7 @@ async function submit(f){
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b||rendering)return;
  if(b.dataset.action==='explainVerification'){
-  const dialog=document.createElement('dialog');dialog.className='verification-explanation';dialog.setAttribute('aria-label','Profile verified');dialog.innerHTML='<h2>Profile verified</h2><p>At least one profile photo has matched a live selfie. This is not a full identity or safety check. Demo profiles may display simulated verification.</p><form method="dialog"><button class="primary">Got it</button></form>';document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();return;
+  const dialog=document.createElement('dialog');dialog.className='verification-explanation';dialog.setAttribute('aria-label','Profile verified');dialog.innerHTML='<h2>Profile verified</h2><p>Profile verified means at least one profile photo matched a live selfie, giving you greater confidence that the person looks like their photo. It is not a full identity or safety check.</p><form method="dialog"><button class="primary">Got it</button></form>';document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();return;
  }
  if(!b.dataset.action&&!b.dataset.photoMessage&&!b.dataset.reportMessage)return;
  if(['locateProfile','useProfileLocation'].includes(b.dataset.action))return handleProfileLocation(b,call);

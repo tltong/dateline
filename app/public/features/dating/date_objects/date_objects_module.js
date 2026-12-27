@@ -32,7 +32,7 @@ function dateForm({state,ui},d={}){
   '<div class="stack-fields">'+select('dateType','Date Type',types,d.dateType,true)+'<div data-custom-type'+(d.dateType==='Other'?'':' hidden')+'>'+
   inpt('customDateType','Enter your date type',d.customDateType,'maxlength="60"'+(d.dateType==='Other'?' required':''))+'</div>'+
   select('whoPays','Who Pays',PAY,d.whoPays,true)+select('openTo','Open To',OPEN,d.openTo,true)+select('prestige','Prestige',PRE,d.prestige,true)+
-  dateCoverFields(d)+ '<label>Other comments <span class="fine">(optional, shown in Discovery)</span><textarea name="comment" rows="3" maxlength="1000" placeholder="Do not include the exact venue, address or a map link">'+E(d.comment)+'</textarea></label></div>',
+  dateCoverFields(d)+ '<label>About this date <span class="fine">(optional, shown in Discovery)</span><textarea name="comment" rows="3" maxlength="1000" aria-describedby="date-comment-privacy" placeholder="Tell people what makes this date special. Give them a reason to join you.">'+E(d.comment)+'</textarea></label><p class="fine" id="date-comment-privacy">Do not include the exact address.</p></div>',
   d.dateId?'Save changes':'Create Date')+'</div>';
 }
 
