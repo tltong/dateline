@@ -1,7 +1,7 @@
 'use strict';
 const {id,need}=require('../../../shared/errors');
 const A=require('../onboarding/onboarding_module');
-const {publicProfile}=require('../photo_verification/verification_records');
+const {publicProfile,preferredPhotoIndex}=require('../photo_verification/verification_records');
 const {block,blocked}=require('../../safety/infrastructure/block_repository');
 const P=require('../../dating/date_objects/date_objects_module');
 const collection=u=>'favoriteProfiles/'+id(u)+'/profiles';
@@ -60,7 +60,7 @@ function feature({store,media,clock,discovery}){
   'profileConnections.listFavorites':op(x=>{clean(x,['after']);return {after:deid(x.after)};},async(u,x)=>{
    const limit=25, rows=await store.list(collection(u),{order:[['__name__','asc']],limit,...(x.after?{after:[x.after]}:{})});
    const items=await Promise.all(rows.map(async row=>{
-    try{const {p}=await shown(store,u,row.id,true);return {targetUid:row.id,displayName:p.displayName,city:p.city??null,gender:p.gender??null};}
+    try{const {p}=await shown(store,u,row.id,true);return {targetUid:row.id,displayName:p.displayName,city:p.city??null,gender:p.gender??null,mainPhotoIndex:preferredPhotoIndex(p.photos,p.verifiedPhotos)};}
     catch(e){if(e.code!=='not-found')throw e;return null;}
    }));
    return {items:items.filter(Boolean),next:rows.length===limit?rows.at(-1).id:null};

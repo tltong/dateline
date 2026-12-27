@@ -5,7 +5,7 @@ const P=require('../../../dating/date_objects/date_objects_module');
 const {blocked}=require('../../safety_module');
 const {validShareToken,newShareToken,hash}=require('../../../../utils/security/share_token');
 const {booked,expiry,phase,position,eventPhoto,windowOpen,CHECK_IN_LEAD_MS}=require('../domain/policy');
-const {badgeView}=require('../../../accounts/photo_verification/verification_records');
+const {badgeView,preferredPhotoIndex}=require('../../../accounts/photo_verification/verification_records');
 const record=(uid,dateId)=>'safetyDates/'+hash(id(uid)+'|'+id(dateId));
 const link=token=>'safetyLinks/'+hash(token);
 const entries=path=>path+'/checkIns';
@@ -68,7 +68,7 @@ function feature({store,media,places,clock=Date.now,tokenFactory=newShareToken})
    if(!person)return null;
    const history=rowPage(await listCheckIns(store,record(uid,newest.id)));
    return {...summary(newest.id,date,own,now),canCreate:!own?.token,canCheckIn:!!own?.token,canConclude:now>=date.startsAt,
-    viewerIsHost:uid===date.hostUid,guestId:date.selectedGuest,participant:{displayName:person.displayName,photo:!!person.photos?.length},
+    viewerIsHost:uid===date.hostUid,guestId:date.selectedGuest,participant:{displayName:person.displayName,photo:!!person.photos?.length,mainPhotoIndex:preferredPhotoIndex(person.photos,person.verifiedPhotos)},
     lastCheckIn:history.items[0]?{at:history.items[0].at,locationShared:!!history.items[0].position}:null,...history};
   },
   async ownerHistory(uid,dateId,before){

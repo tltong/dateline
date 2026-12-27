@@ -2,6 +2,7 @@
 const {need,id,optional}=require('../../../shared/errors');
 const {datePath,pair}=require('../../dating/date_objects/date_objects_module');
 const {profiles,accounts,eligible}=require('../../accounts/onboarding/onboarding_module');
+const {preferredPhotoIndex}=require('../../accounts/photo_verification/verification_records');
 const {blocked}=require('../../safety/safety_module');
 const {emit}=require('../../notifications/notifications_module');
 const thread=(d,g)=>datePath(d)+'/threads/'+id(g);
@@ -27,7 +28,7 @@ function feature(store,media,clock){
      const people=await Promise.all([date.hostUid,guestId].map(async uid=>{
        const p=await store.get(profiles(uid)),a=await store.get(accounts(uid));
        const available=(uid===u||!unavailable)&&eligible(a,clock())&&p&&!p.hidden;
-       return {uid,displayName:available?p.displayName:uid===u?'You':'Profile unavailable',photo:!!available&&!!p.photos?.length,available:!!available};
+       return {uid,displayName:available?p.displayName:uid===u?'You':'Profile unavailable',photo:!!available&&!!p.photos?.length,mainPhotoIndex:available?preferredPhotoIndex(p.photos,p.verifiedPhotos):0,available:!!available};
      }));
      const posted=!!await store.get(messages(dateId,guestId)+'/completed_'+id(u));
      return {people,canPost:date.state==='completed'&&date.selectedGuest===guestId&&!posted&&!unavailable&&people.every(x=>x.available),messages:rows.filter(r=>!r.data.hidden).map(r=>({id:r.id,...r.data,photoId:r.data.photoId?true:null})),next:rows.length===50?{id:rows.at(-1).id,at:rows.at(-1).data.at}:null,guestId,hostUid:date.hostUid};
