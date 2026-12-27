@@ -302,6 +302,19 @@ test('verification is opt-in, authorizes the saved photo, and throttles rapid se
  await assert.rejects(f.startPhotoVerification('host',{photoId:ids[0]}),{code:'resource-exhausted'});
  assert.deepEqual(h.calls,['credentials','start']);
 });
+test('verification records only the explicit notice version and time when consent is supplied',async()=>{
+ const h=await verificationSetup(),f=h.feature();
+ await assert.rejects(f.startPhotoVerification('host',{photoId:ids[0],consentNoticeVersion:'unknown'}),{code:'invalid-argument'});
+ assert.deepEqual(h.calls,[]);
+ const {sessionId}=await f.startPhotoVerification('host',{photoId:ids[0],consentNoticeVersion:'photo-verification-v1'});
+ const expected={noticeVersion:'photo-verification-v1',acceptedAt:h.clock()};
+ let record=await h.db.get(verificationPath('host'));
+ assert.deepEqual(record.lastConsent,expected);assert.deepEqual(record.attempt.consent,expected);
+ await f.finishPhotoVerification('host',{sessionId});
+ record=await h.db.get(verificationPath('host'));
+ assert.deepEqual(record.attempt.consent,expected);assert.deepEqual(record.lastConsent,expected);
+ assert.doesNotMatch(JSON.stringify(record),/aws-session|credentials|selfie|asset/);
+});
 test('liveness is checked before matching; pending and failure cannot award a badge',async()=>{
  const h=await verificationSetup(),f=h.feature();
  const {sessionId}=await f.startPhotoVerification('host',{photoId:ids[0]});
