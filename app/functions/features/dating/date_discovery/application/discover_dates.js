@@ -45,6 +45,7 @@ function feature(store,clock){
      for(const [k,valid] of [['dateType',P.TYPES],['whoPays',P.PAYS],['openTo',P.OPEN],['prestige',P.PRESTIGE],['hostGender',['Man','Woman']]])
        if(x[k])need(valid.includes(x[k]),'invalid-argument','Invalid discovery filter.');
      const ageRange=x.ageRange??'';need(ageRange===''||typeof ageRange==='string'&&Object.hasOwn(ageRanges,ageRange),'invalid-argument','Invalid age range.');
+     const selectedAges=x.ageRanges??(ageRange?[ageRange]:[]);need(Array.isArray(selectedAges)&&selectedAges.length<=Object.keys(ageRanges).length&&new Set(selectedAges).size===selectedAges.length&&selectedAges.every(v=>typeof v==='string'&&Object.hasOwn(ageRanges,v)),'invalid-argument','Invalid age ranges.');
      const prestiges=x.prestiges??(x.prestige?[x.prestige]:[]);need(Array.isArray(prestiges)&&prestiges.length<=3&&new Set(prestiges).size===prestiges.length&&prestiges.every(p=>P.PRESTIGE.includes(p)),'invalid-argument','Invalid prestige filter.');
      const {now,a,gender,windows,preference,country:profileCountry}=await discoveryContext(u,from,to);
      const country=profileCountry??str(x.country,2).toUpperCase();
@@ -75,7 +76,7 @@ function feature(store,clock){
          const d=row.data;if((['dateType','whoPays','openTo'].some(k=>x[k]&&x[k]!==d[k])||prestiges.length&&!prestiges.includes(d.prestige))||!await viewable(u,d,now,a,gender,windows,preference,cache))return null;
          const [p,h]=await Promise.all([store.get(P.pair(row.id,u)),hostContext(u,d.hostUid,cache)]);
          if(x.hostGender&&h.profile.gender!==x.hostGender)return null;
-         const age=calendarAge(h.account,now);if(ageRange){const [lo,hi]=ageRanges[ageRange];if(!Number.isInteger(age)||age<lo||age>hi)return null;}
+         const age=calendarAge(h.account,now);if(selectedAges.length&&(!Number.isInteger(age)||!selectedAges.some(v=>{const [lo,hi]=ageRanges[v];return age>=lo&&age<=hi;})))return null;
          return P.visible(d,row.id,hostCard(h.profile,age),p?.status??null);
        }));
        let consumed=0;

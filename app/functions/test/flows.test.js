@@ -659,6 +659,10 @@ test('date-first Discovery filters age and multiple prestige levels without broa
  const rows=await h.browse('guest',{ageRange:'35-44',prestiges:['$','$$$']});
  assert.deepEqual(rows.dates.map(x=>x.dateId),[a,b]);
  assert.deepEqual((await h.browse('guest',{ageRange:'55+',prestiges:['$$']})).dates.map(x=>x.dateId),[c]);
+ assert.deepEqual((await h.browse('guest',{ageRanges:['35-44','55+'],prestiges:['$','$$']})).dates.map(x=>x.dateId),[a,c]);
+ assert.deepEqual((await h.browse('guest',{ageRanges:[]})).dates.map(x=>x.dateId),[a,b,c]);
+ await assert.rejects(h.browse('guest',{ageRanges:['35-44','35-44']}),{code:'invalid-argument'});
+ await assert.rejects(h.browse('guest',{ageRanges:['bad']}),{code:'invalid-argument'});
  assert.deepEqual((await h.browse('guest',{prestige:'$$$'})).dates.map(x=>x.dateId),[b]);
  await assert.rejects(h.browse('guest',{ageRange:'18-999'}),{code:'invalid-argument'});
  await assert.rejects(h.browse('guest',{prestiges:['$$$','bad']}),{code:'invalid-argument'});
