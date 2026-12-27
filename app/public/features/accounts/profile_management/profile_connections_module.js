@@ -15,8 +15,7 @@ export async function loadConnectionActions(node,{call,ui,current}){
  try{
   const r=await connectionCall(call,'status',context);
   if(!current())return;
-  node.innerHTML=ui.btn('toggleFavorite',r.favorite?'Remove favorite':'Add to Favorites','aria-pressed="'+!!r.favorite+'"')+
-   ui.btn('block','Block profile','data-guest="'+ui.E(r.targetUid)+'"');
+  node.innerHTML='<button type="button" data-action="toggleFavorite" aria-pressed="'+!!r.favorite+'">'+icon(r.favorite?'saved':'favorite')+(r.favorite?'Remove favorite':'Add to Favorites')+'</button><button type="button" data-action="block" data-guest="'+ui.E(r.targetUid)+'">'+icon('block')+'Block profile</button>';
  }catch{
   if(current())node.innerHTML=ui.btn('retryProfileActions','Load Favorite and Block actions');
  }
@@ -49,5 +48,5 @@ export async function renderConnectionProfile({view,ctx,call,ui,current}){
    profileGallery(p.photos,()=>saved?'data-favorite-photo="'+E(ctx.targetUid)+'"':'data-date-photo="'+E(ctx.dateId)+'"','Profile',p.photoVerified)+
    profileVideoMarkup(E,saved?{uid:ctx.targetUid}:{dateId:ctx.dateId})+
    '</div><div class="profile-info"><h2 class="profile-name">'+E(p.displayName)+'</h2>'+profileBadge(p.profileVerified)+profileRows(p,E)+
-   connectionActions(ui,context)+'</div></div>'+(saved?'':'<section class="panel hosted-dates"><h2>Hosted dates</h2><div class="grid discovery-grid">'+(p.hostedDates?.length?ui.rowDates(p.hostedDates,'datePreview'):'<p class="fine">No other available dates.</p>')+'</div></section>')+'</div>';
+   connectionActions(ui,context)+'</div></div>'+(saved?'':'<section class="panel hosted-dates"><h2>Hosted dates</h2><div class="grid discovery-grid">'+(p.hostedDates?.length?ui.rowDates(p.hostedDates,'datePreview',{compact:true,omitHost:true}):'<p class="fine">No other available dates.</p>')+'</div></section>')+'</div>';
 }

@@ -15,7 +15,7 @@ test('cards visibly mark approximate area, not the exact venue',async()=>{const 
 test('wallet keeps sandbox warning and real checkout settings; no fictional pack prices',async()=>{const call=async n=>n==='getMyTokenWallet'?{balance:7,testCheckout:false,testCheckoutAvailable:false}:n==='listMyTokenTransactions'?[]:[{id:'p',tokens:3,amountMinor:421}];const html=await renderWallet({ctx:{},call,ui});assert.match(html,/7 Tokens available/);assert.match(html,/US\$4.21/);assert.match(html,/Checkout is currently disabled/);assert.doesNotMatch(html,/data-action="buyTestTokens"/);});
 test('garnet assets and actual date-type icons are local and labels explicit',async()=>{
  const {dateTypeLabel,openToLabel}=await import('../public/features/dating/date_objects/components/date-presentation.js');
- for(const [type,id] of [['Meal','meal'],['Drinks','drinks'],['Active','active'],['Movie / Show','movie'],['Other','other']]){
+ for(const [type,id] of [['Meal','meal'],['Drinks','drinks'],['Active','active'],['Movie / Show','movie'],['Other','glint']]){
   assert.match(dateTypeLabel({dateType:type},E),/Date type:/);assert.match(dateTypeLabel({dateType:type},E),new RegExp('#icon-'+id));
  }
  assert.match(openToLabel('Men'),/open-to--men.*Open to men</);assert.match(openToLabel('Women'),/open-to--women.*Open to women</);assert.match(openToLabel('Both'),/open-to--both.*Open to men and women</);assert.equal(openToLabel('unknown'),'');
