@@ -1,5 +1,5 @@
 import {chatView,participantRow} from '../../chat/chat_module.js';
-import {dateDisplayState,dateLabel,needsDateAction,applicationSteps,dateTypeLabel,openToLabel} from '../date_objects/date_objects_module.js';
+import {dateDisplayState,dateLabel,needsDateAction,applicationSteps,dateTypeLabel,openToLabel,dateCoverImage} from '../date_objects/date_objects_module.js';
 import {connectionCall,connectionActions} from '../../accounts/profile_management/profile_connections_module.js';
 import {profileVideoMarkup} from '../../accounts/profile_management/components/profile_video_markup.js';
 import {profileGallery,profileRows,profileBadge} from '../../accounts/profile_management/components/photos.js';
@@ -34,29 +34,32 @@ export async function renderDateDetails({ctx,state,user={uid:''},call,current,ui
  await Promise.all(ids.map(async id=>{try{const t=await call('listDateMessages',{dateId:d.dateId,guestId:id,...(id===guestId&&ctx.before?{before:ctx.before}:{})});if(Array.isArray(t.messages))threads.set(id,t);}catch(e){if(e.code!=='functions/not-found'&&e.code!=='not-found')throw e;}}));
  const thread=threads.get(guestId);
  if(!current())return '';
- const title=E(d.customDateType||d.dateType||'Date'),context={me,dateId:d.dateId,guestId,hostUid:d.hostUid};
- const own={uid:me,displayName:state?.draft?.displayName||'You',photo:!!state?.draft?.photos?.length,available:true};
- const fallback=[host?own:{uid:d.hostUid,displayName:d.host?.displayName||'Host',photo:!!d.host?.photo,available:true},host?(applicant?{uid:applicant.guestId,displayName:applicant.displayName,photo:applicant.photo,available:applicant.profileAvailable}:null):own].filter(Boolean);
- const persons=thread?.people??fallback;
- let html='<h1>'+title+'</h1><div class="unified-date"><section class="panel date-summary"><h2>Date and time</h2>'+dateTypeLabel(d,E)+'<p>'+E(fmt(d.startsAt,d.timeZone))+'</p><p>'+tag(dateLabel(dateDisplayState(d)))+openToLabel(d.openTo)+tag(Number.isInteger(d.applicationCount)?d.applicationCount+' applicant'+(d.applicationCount===1?'':'s'):'')+(needsDateAction(d)?'<span class="attention-badge">Action Required'+(host?' · Someone has applied to your date':'')+'</span>':'')+'</p>'+
- (d.venue?'<p>'+E(d.venue.venue||'')+' '+E(d.venue.address||'')+'</p>':'')+
- (d.locationNote?'<p class="date-location-note"><strong>Location note:</strong> '+E(d.locationNote)+'</p>':'')+(d.comment?'<p>'+E(d.comment)+'</p>':'')+(d.state==='confirmed'&&(host||d.status==='confirmed')?'<p class="confirmed-banner">Congratulations! Your date is confirmed.</p>':'')+applicationSteps(host?d.state:d.status,d.state,host)+(!host&&d.status==='accepted'?'<p>The exact venue appears after you confirm.</p><p>Confirm by '+E(fmt(d.cutoff,d.timeZone))+'.</p>':'')+'</section>'+
- '<section class="panel"><h2>Participants</h2>'+persons.map(p=>participantRow(p,context)).join('')+(!guestId?'<p class="fine">Waiting for an applicant.</p>':'')+'</section>';
- function conversation(id,person,t){
+ function controlsFor(person,id){
   let controls='';
   if(host&&active&&person?.status==='applied')controls+=actionForm('Accept for 1 token','acceptApplicant',id);
   if(!host&&cutoff&&d.state==='accepted'&&d.status==='accepted')controls+=actionForm('Confirm for 1 token','confirmDate')+actionForm('Decline','declineAcceptance');
   if(!host&&active&&d.status==='invited')controls+=actionForm('Apply','applyForDate')+actionForm('Decline invitation','declineInvitation');
+  return controls?'<div class="next-application-action">'+controls+'</div>':'';
+ }
+ const title=E(d.customDateType||d.dateType||'Date'),context={me,dateId:d.dateId,guestId,hostUid:d.hostUid};
+ const own={uid:me,displayName:state?.draft?.displayName||'You',photo:!!state?.draft?.photos?.length,available:true};
+ const fallback=[host?own:{uid:d.hostUid,displayName:d.host?.displayName||'Host',photo:!!d.host?.photo,available:true},host?(applicant?{uid:applicant.guestId,displayName:applicant.displayName,photo:applicant.photo,available:applicant.profileAvailable}:null):own].filter(Boolean);
+ const persons=thread?.people??fallback;
+ let html='<h1>'+title+'</h1><div class="unified-date"><section class="panel date-summary"><h2>Date and time</h2>'+dateTypeLabel(d,E)+dateCoverImage(d,{className:'date-preview-cover'})+'<p>'+E(fmt(d.startsAt,d.timeZone))+'</p><p>'+tag(d.prestige)+tag(dateLabel(dateDisplayState(d)))+openToLabel(d.openTo)+tag(Number.isInteger(d.applicationCount)?d.applicationCount+' applicant'+(d.applicationCount===1?'':'s'):'')+(needsDateAction(d)?'<span class="attention-badge">Action Required'+(host?' · Someone has applied to your date':'')+'</span>':'')+'</p>'+
+ (d.venue?'<p>'+E(d.venue.venue||'')+' '+E(d.venue.address||'')+'</p>':'')+
+ (d.locationNote?'<p class="date-location-note"><strong>Location note:</strong> '+E(d.locationNote)+'</p>':'')+(d.comment?'<p>'+E(d.comment)+'</p>':'')+(d.state==='confirmed'&&(host||d.status==='confirmed')?'<p class="confirmed-banner">Congratulations! Your date is confirmed.</p>':'')+applicationSteps(host?d.state:d.status,d.state,host)+(!host?controlsFor(null,guestId):'')+(!host&&d.status==='accepted'?'<p>The exact venue appears after you confirm.</p><p>Confirm by '+E(fmt(d.cutoff,d.timeZone))+'.</p>':'')+'</section>'+
+ '<section class="panel"><h2>Participants</h2>'+persons.map(p=>participantRow(p,context)).join('')+(!guestId?'<p class="fine">Waiting for an applicant.</p>':'')+'</section>';
+ function conversation(id,person,t){
   return (t?chatView(t,me,d.dateId):'<div class="thread date-thread"><p class="empty">Date updates will appear here.</p></div>')+
-   (t?.next?btn('older','Older messages','data-guest="'+E(id)+'" data-cursor="'+E(JSON.stringify(t.next))+'"'):'')+(controls?'<div class="thread-actions">'+controls+'</div>':'')+
+   (t?.next?btn('older','Older messages','data-guest="'+E(id)+'" data-cursor="'+E(JSON.stringify(t.next))+'"'):'') +
    (t?.canPost?'<div class="thread-actions">'+form('completed','<input type="hidden" name="guestId" value="'+E(id)+'">'+inpt('text','One post-date message','','required maxlength="600"')+'<label>Optional photo<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>','Post entry')+'</div>':'');
  }
  if(host&&peopleRows.length){
   html+='<section class="panel applicant-conversations"><h2>Applicant Conversations</h2>'+
-   peopleRows.map(p=>'<details class="applicant-thread"'+(p.guestId===guestId?' open':'')+'><summary>'+E(p.displayName)+' '+tag(dateLabel(p.status))+(active&&p.status==='applied'?'<span class="attention-badge">Action Required</span>':'')+'</summary>'+applicationSteps(p.status,d.state,false)+conversation(p.guestId,p,threads.get(p.guestId))+'</details>').join('')+'</section>';
+   peopleRows.map(p=>'<details class="applicant-thread"'+(p.guestId===guestId?' open':'')+'><summary>'+E(p.displayName)+' '+tag(dateLabel(p.status))+(active&&p.status==='applied'?'<span class="attention-badge">Action Required</span>':'')+'</summary>'+applicationSteps(p.status,d.state,false)+controlsFor(p,p.guestId)+conversation(p.guestId,p,threads.get(p.guestId))+'</details>').join('')+'</section>';
  }else html+='<section class="conversation-panel"><h2>Conversation</h2>'+conversation(guestId,applicant,thread)+'</section>';
  if(['confirmed','completed','cancelled'].includes(d.state)&&(host||d.status==='confirmed'||d.status==='cancelled'))html+='<div data-date-sharing="'+E(d.dateId)+'" data-date-state="'+E(d.state)+'" aria-live="polite"></div>';
- if(host&&active&&!d.locked)html+=btn('editDate','Edit date');
+ if(host&&d.photoEditable)html+=btn('editDate',active&&!d.locked&&cutoff?'Edit date':'Edit date photo');
  if(host&&active){html+='<details class="panel invite-contacts"><summary>Invite Contacts</summary>';try{const contacts=await favoritesForDate(call,d,new Set(peopleRows.map(p=>p.guestId)));html+=contacts.length?form('invite',contacts.map(p=>'<label class="contact-choice"><input type="checkbox" name="guestId" value="'+E(p.targetUid)+'"> '+E(p.displayName)+'</label>').join('')+inpt('message','Optional note','','maxlength="600"'),'Invite selected contacts'):'<p>No eligible Favorites to invite.</p>';}catch{html+='<p>Contacts are temporarily unavailable.</p>';}html+='</details>';}
  const canCancel=host?(active||d.state==='accepted'&&cutoff||d.state==='confirmed'&&Date.now()<d.startsAt):(cutoff&&['invited','applied','accepted'].includes(d.status)&&['active','applied','accepted'].includes(d.state)||d.state==='confirmed'&&d.status==='confirmed'&&Date.now()<d.startsAt);
  if(canCancel)html+='<section class="panel cancel-date"><h2>Cancel date</h2><p class="fine">Cancel your participation or this date.</p>'+actionForm('Cancel Date','cancelDate')+'</section>';

@@ -1,3 +1,5 @@
+import {dateCoverFields} from './components/date-cover.js';
+export {dateCoverImage,coverCall,collectDateCover,loadDateCover,attachDateCoverEditor,attachHostAvatarViewer} from './components/date-cover.js';
 import {pageHref} from '../../../utils/navigation/routes.mjs';
 import {dateDisplayState,dateLabel,isPastDate,needsDateAction} from './components/date-status.js';
 import {dateTypeLabel,openToLabel,attentionInstruction,applicationSteps,dateIllustration} from './components/date-presentation.js';
@@ -30,7 +32,7 @@ function dateForm({state,ui},d={}){
   '<div class="stack-fields">'+select('dateType','Date Type',types,d.dateType,true)+'<div data-custom-type'+(d.dateType==='Other'?'':' hidden')+'>'+
   inpt('customDateType','Enter your date type',d.customDateType,'maxlength="60"'+(d.dateType==='Other'?' required':''))+'</div>'+
   select('whoPays','Who Pays',PAY,d.whoPays,true)+select('openTo','Open To',OPEN,d.openTo,true)+select('prestige','Prestige',PRE,d.prestige,true)+
-  '<label>Other comments <span class="fine">(optional, shown in Discovery)</span><textarea name="comment" rows="3" maxlength="1000" placeholder="Do not include the exact venue, address or a map link">'+E(d.comment)+'</textarea></label></div>',
+  dateCoverFields(d)+ '<label>Other comments <span class="fine">(optional, shown in Discovery)</span><textarea name="comment" rows="3" maxlength="1000" placeholder="Do not include the exact venue, address or a map link">'+E(d.comment)+'</textarea></label></div>',
   d.dateId?'Save changes':'Create Date')+'</div>';
 }
 
@@ -46,7 +48,14 @@ export function selectedVenue(form,p){
 }
 
 export const renderNewDate=runtime=>dateForm(runtime);
-export const renderEditDate=runtime=>dateForm(runtime,runtime.ctx.date);
+export const renderEditDate=runtime=>{
+ const d=runtime.ctx.date,{E,form}=runtime.ui;
+ if(!d?.viewerIsHost)return '<h1>Edit date</h1><p>Only the host can edit a date.</p>';
+ if(!d.photoEditable)return '<h1>Edit date</h1><p>This date can no longer be edited.</p>';
+ if(d.locked||!['active','applied'].includes(d.state)||Date.now()>=d.cutoff)
+  return '<h1>Edit date photo</h1><div class="original-layout"><p>As applications or confirmations are already in progress, the agreed date details remain locked. You can still replace or remove the date photo before the date begins.</p>'+form('dateCover',dateCoverFields(d),'Save date photo')+'</div>';
+ return dateForm(runtime,d);
+};
 
 async function allDateRefs(call,name){
  const items=[];let before;do{const r=await call(name,{summary:true,...(before?{before}:{})});items.push(...r.dates);before=r.next;}while(before);return items;
@@ -66,5 +75,5 @@ export async function renderMyDates({ctx,state,call,current,ui,safety}){
  const notice=toDo.length?'<dialog class="attention-dialog" aria-labelledby="attention-title" data-attention-key="'+E(JSON.stringify(toDo.map(d=>[d.dateId,dateDisplayState(d),d.applicationCount??0]).sort((a,b)=>a[0].localeCompare(b[0]))))+'"><h2 id="attention-title">Action required</h2><p>These dates need your attention:</p><ul>'+toDo.map(d=>'<li><strong>'+E(d.customDateType||d.dateType)+' · '+E(fmt(d.startsAt,d.timeZone))+'</strong><br>'+E(attentionInstruction(d))+'</li>').join('')+'</ul><form method="dialog"><button class="primary">Go to my dates</button></form></dialog>':'';
  return '<h1>Dates</h1><div class="date-list-toolbar">'+(state.complete?btn('newDate','+ Create Date','class="primary"'):'<p>Complete your profile to create dates.</p>')+'</div>'+
  '<div class="subtabs" aria-label="Date history"><a href="'+E(pageHref('mine'))+'"'+(!completed?' aria-current="page"':'')+'>Upcoming</a><a href="'+E(pageHref('mine',{tab:'completed'}))+'"'+(completed?' aria-current="page"':'')+'>Past</a></div>'+
- notice+(activeHtml||(!completed&&activeResult===undefined?'<p class="fine">Active Date check-in is temporarily unavailable. '+btn('refreshSafetyDashboard','Refresh')+'</p>':''))+'<div class="date-list">'+(rows.map(d=>'<article class="card '+(needsDateAction(d)?'action-required':'')+'"><h3>'+dateTypeLabel(d,E)+'</h3>'+dateIllustration(d)+'<p>'+E(fmt(d.startsAt,d.timeZone))+'</p><p>'+tag(dateLabel(dateDisplayState(d)))+tag(d.viewerIsHost?'You’re hosting':d.host?.displayName?'Hosted by '+d.host.displayName+(Number.isInteger(d.host.age)?', '+d.host.age:''):'Guest')+openToLabel(d.openTo)+tag(Number.isInteger(d.applicationCount)?d.applicationCount+' applicant'+(d.applicationCount===1?'':'s'):'')+(d.state==='confirmed'&&(d.viewerIsHost||d.status==='confirmed')?'<span class="confirmed-banner">Congratulations! Your date is confirmed.</span>':'')+(needsDateAction(d)?'<span class="attention-badge">Action Required'+(d.viewerIsHost?' · New application awaiting your response':'')+'</span>':'')+(unread.has(d.dateId)?'<span class="unread-badge">New update</span>':'')+'</p>'+btn('dateDetail','Open date','data-id="'+E(d.dateId)+'"')+'</article>').join('')||(activeHtml?'':'<div class="empty dates-empty"><img src="/assets/images/asset-empty-state-dates.webp" alt=""><h2>'+(completed?'No past dates.':'No upcoming dates.')+'</h2></div>'))+'</div>';
+ notice+(activeHtml||(!completed&&activeResult===undefined?'<p class="fine">Active Date check-in is temporarily unavailable. '+btn('refreshSafetyDashboard','Refresh')+'</p>':''))+'<div class="date-list">'+(rows.map(d=>'<article class="card '+(needsDateAction(d)?'action-required':'')+'"><h3>'+dateTypeLabel(d,E)+'</h3>'+dateIllustration(d)+'<p>'+E(fmt(d.startsAt,d.timeZone))+'</p><p>'+tag(d.prestige)+tag(dateLabel(dateDisplayState(d)))+tag(d.viewerIsHost?'You’re hosting':d.host?.displayName?'Hosted by '+d.host.displayName+(Number.isInteger(d.host.age)?', '+d.host.age:''):'Guest')+openToLabel(d.openTo)+tag(Number.isInteger(d.applicationCount)?d.applicationCount+' applicant'+(d.applicationCount===1?'':'s'):'')+(d.state==='confirmed'&&(d.viewerIsHost||d.status==='confirmed')?'<span class="confirmed-banner">Congratulations! Your date is confirmed.</span>':'')+(needsDateAction(d)?'<span class="attention-badge">Action Required'+(d.viewerIsHost?' · New application awaiting your response':'')+'</span>':'')+(unread.has(d.dateId)?'<span class="unread-badge">New update</span>':'')+'</p>'+btn('dateDetail','Open date','data-id="'+E(d.dateId)+'"')+'</article>').join('')||(activeHtml?'':'<div class="empty dates-empty"><img src="/assets/images/asset-empty-state-dates.webp" alt=""><h2>'+(completed?'No past dates.':'No upcoming dates.')+'</h2></div>'))+'</div>';
 }

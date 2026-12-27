@@ -51,8 +51,9 @@ test('the optional location note is blank on create and escaped on edit and deta
  const state={complete:true,draft:{country:'MY'}};
  assert.equal(renderNewDate({state,ui}).match(locNote)?.[1],'');
  const note='Meet at <the entrance> & ask for a table';
- const date={dateId:'date1',locationNote:note,state:'completed',viewerIsHost:true,venue:{venue:'Cafe'}};
+ const date={dateId:'date1',locationNote:note,state:'active',viewerIsHost:true,photoEditable:true,cutoff:Date.now()+3600000,venue:{venue:'Cafe'}};
  assert.equal(renderEditDate({state,ui,ctx:{date}}).match(locNote)?.[1],E(note));
+ date.state='completed';
  const {renderDateDetails}=await import('../public/features/dating/date_lifecycle/date_lifecycle_module.js');
  const view={current:()=>true,ui:{...ui,fmt:()=>'',tag:()=>''},ctx:{dateId:'date1'},call:async n=>n==='listDateApplicants'?{items:[]}:date};
  const html=await renderDateDetails(view);
@@ -79,7 +80,7 @@ test('date form separates the reviewed public neighbourhood and private note',()
  const html=renderNewDate({state,ui});
  ordered(html,'Enter location','Location note (optional)','confirmed guest','Area shown in Discovery','Google suggests a broad area','No area is selected.');
  assert.doesNotMatch(html,/Defaults to venue city/);
- const date={dateId:'date1',area:'Bukit Bintang',city:'Kuala Lumpur',country:'MY',areaPlaceId:'chosen-area',venue:{venue:'Private cafe'}};
+ const date={dateId:'date1',viewerIsHost:true,state:'active',photoEditable:true,cutoff:Date.now()+3600000,area:'Bukit Bintang',city:'Kuala Lumpur',country:'MY',areaPlaceId:'chosen-area',venue:{venue:'Private cafe'}};
  const edit=renderEditDate({state,ui,ctx:{date}});
  assert.match(edit,/Discovery will show: Bukit Bintang, Kuala Lumpur/);
  assert.doesNotMatch(edit,/Discovery will show:[^<]*Private cafe/);
@@ -90,9 +91,9 @@ test('date form separates the reviewed public neighbourhood and private note',()
 
 test('the accepted guest sees the confirm action without venue or note',async()=>{
  const {renderDateDetails}=await import('../public/features/dating/date_lifecycle/date_lifecycle_module.js');
- const date={dateId:'date1',area:'Bukit Bintang',state:'accepted',status:'accepted',viewerIsHost:false,cutoff:Date.now()+60000,hostUid:'host'};
+ const date={dateId:'date1',viewerIsHost:true,state:'active',photoEditable:true,cutoff:Date.now()+3600000,area:'Bukit Bintang',state:'accepted',status:'accepted',viewerIsHost:false,cutoff:Date.now()+60000,hostUid:'host'};
  const html=await renderDateDetails({current:()=>true,ctx:{dateId:'date1'},user:{uid:'guest'},call:async()=>date,
   ui:{...ui,fmt:()=>'',tag:()=>'',actionForm:label=>label}});
- ordered(html,'The exact venue appears after you confirm.','Conversation','Confirm for 1 token');assert.doesNotMatch(html,/Bukit Bintang/);
+ ordered(html,'Application progress','Confirm for 1 token','The exact venue appears after you confirm.','Conversation');assert.doesNotMatch(html,/Bukit Bintang/);
  assert.doesNotMatch(html,/Location note:/);
 });

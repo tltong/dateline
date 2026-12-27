@@ -39,3 +39,26 @@ test('new date preview shows first arrow stage and hides listing report',async()
  const html=await renderDatePreview({ctx:{dateId:'date1'},state:{complete:true},call:async()=>data,current:()=>true,ui});
  assert.match(html,/Date type:/);assert.match(html,/Open to men and women/);assert.match(html,/aria-current="step"><span class="step-number">1/);assert.equal((html.match(/class="pending"/g)||[]).length,3);assert.doesNotMatch(html,/Report listing|data-action="reportDate"/);
 });
+
+test('age and multiple prestige choices survive navigation without an Open to filter',()=>{
+ const url=pageHref('discover',{filters:{city:'KL',ageRange:'35-44',prestiges:['$','$$$']}});
+ const {filters}=readRoute('https://test.invalid'+url).ctx;
+ assert.equal(filters.ageRange,'35-44');assert.deepEqual(filters.prestiges,['$','$$$']);assert.equal(filters.openTo,undefined);
+});
+test('date photo editor supports optional image, replacement/removal and locked details',async()=>{
+ const {renderNewDate,renderEditDate}=await import('../public/features/dating/date_objects/date_objects_module.js');
+ const local={...ui,form:(id,body,label)=>'<form id="'+id+'">'+body+'<button>'+label+'</button></form>',inpt:()=>'',select:()=>'',T:['Meal'],PAY:['Split'],OPEN:['Both'],PRE:['$']};
+ const state={complete:true,draft:{country:'MY'}},full=renderNewDate({ui:local,state});assert.match(full,/name="coverPhoto"/);assert.match(full,/without an address/);
+ const date={dateId:'d',viewerIsHost:true,photoEditable:true,hasCoverPhoto:true,locked:true,state:'confirmed',startsAt:Date.now()+3600000,dateType:'Meal'};
+ const edit=renderEditDate({ctx:{date},ui:local,state});assert.match(edit,/id="dateCover"/);assert.match(edit,/name="removeCover"/);assert.match(edit,/remain locked/);assert.doesNotMatch(edit,/name="placeId"/);
+ assert.doesNotMatch(renderEditDate({ctx:{date:{...date,photoEditable:false}},ui:local,state}),/name="coverPhoto"/);
+});
+test('generic category assets and host-supplied date covers remain distinct from avatars',async()=>{
+ const {dateCoverImage}=await import('../public/features/dating/date_objects/components/date-cover.js');
+ assert.match(dateCoverImage({dateType:'Active'}),/date-category-active.webp/);
+ assert.match(dateCoverImage({dateType:'Other',dateId:'d',hasCoverPhoto:true}),/date-category-other.webp.*data-date-cover="d"/);
+ assert.doesNotMatch(dateCoverImage({dateType:'Meal'}),/Illustration|data-date-photo/);
+ const d={dateId:'d',dateType:'Meal',state:'active',openTo:'Both',area:'KL',city:'KL',profile:{displayName:'Host',photos:[],photoVerified:[]}};
+ const h=await renderDatePreview({ctx:{dateId:'d'},state:{complete:true},call:async()=>d,current:()=>true,ui});
+ assert.ok(h.indexOf('Application progress')<h.indexOf('Apply')&&h.indexOf('Apply')<h.indexOf('Hosted by'));
+});
