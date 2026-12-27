@@ -27,8 +27,8 @@ export function attachPhotoVerification(root,{state,call,onVerified,load=loadCam
     dialog.className='verify-dialog';
     dialog.setAttribute('aria-label','Verify a profile photo');
     dialog.innerHTML='<h2>Verify a photo</h2><div data-verify-choices></div><img class="verify-preview" alt="Selected profile photo" hidden>'+
-      '<p data-verify-consent>Dateline sends a live camera capture and your selected photo to Amazon Web Services to check for a match. '+
-      'Dateline keeps the verification result, not the selfie. The badge does not verify your name or identity. This is optional.</p>'+
+      '<p data-verify-consent>Verify your photo with a live selfie. This helps others feel more confident that your profile photos genuinely represent you.</p>'+
+      '<details class="verify-privacy"><summary>About this optional check</summary><p>Your live camera capture and selected photo are sent to Amazon Web Services for matching. Dateline keeps the verification result, not the selfie. This is not proof of identity or safety.</p></details>'+
       '<p role="status" aria-live="polite"></p><div data-camera></div><div class="actions">'+
       '<button type="button" data-start-camera>Open camera</button><button type="button" data-done-verify>Cancel</button></div>';
     root.append(dialog);
@@ -37,22 +37,33 @@ export function attachPhotoVerification(root,{state,call,onVerified,load=loadCam
       start=dialog.querySelector('[data-start-camera]'),image=dialog.querySelector('img'),
       list=dialog.querySelector('[data-verify-choices]'),cancel=dialog.querySelector('[data-done-verify]');
     let chosen;
+    const photoLoads=new Map();
+    function savedPhoto(item){
+      if(!photoLoads.has(item.i)){
+        photoLoads.set(item.i,call('getMyOnboarding',{photoIndex:item.i,expectedPhotoId:item.id}).then(p=>{
+          if(!allowed.has(p?.type)||typeof p.data!=='string'||!p.data)throw Error('Photo unavailable');
+          return 'data:'+p.type+';base64,'+p.data;
+        }).catch(e=>{photoLoads.delete(item.i);throw e;}));
+      }
+      return photoLoads.get(item.i);
+    }
     async function choose(item){
       const ticket=++run;chosen=item;start.hidden=false;start.disabled=true;start.textContent='Open camera';
       image.removeAttribute('src');image.hidden=true;status.textContent='Loading the selected photo…';
       for(const b of list.querySelectorAll('button'))b.setAttribute('aria-pressed',String(Number(b.dataset.index)===item.i));
       try{
-        const p=await call('getMyOnboarding',{photoIndex:item.i,expectedPhotoId:item.id});
+        const src=await savedPhoto(item);
         if(ticket!==run)return;
-        if(!allowed.has(p?.type)||typeof p.data!=='string'||!p.data)throw Error();
-        image.src='data:'+p.type+';base64,'+p.data;image.hidden=false;status.textContent='';start.disabled=false;
+        image.src=src;image.hidden=false;status.textContent='';start.disabled=false;
       }catch{if(ticket===run)status.textContent='Couldn’t load this saved photo. Reopen verification to try again.';}
     }
     if(photoIndex===undefined){
       const instructions=document.createElement('p');instructions.textContent='Choose a saved photo to verify.';list.append(instructions);
       for(const item of choices){
         const b=document.createElement('button');b.type='button';b.dataset.index=String(item.i);
-        b.textContent=item.i===0?'Main photo':'Photo '+(item.i+1);b.setAttribute('aria-pressed','false');
+        b.className='verify-photo-choice';b.setAttribute('aria-label',item.i===0?'Verify main photo':'Verify photo '+(item.i+1));b.setAttribute('aria-pressed','false');
+        const thumb=document.createElement('img');thumb.alt='';thumb.hidden=true;const placeholder=document.createElement('span');placeholder.textContent='Loading photo…';b.append(thumb,placeholder);
+        savedPhoto(item).then(src=>{if(b.isConnected){thumb.src=src;thumb.hidden=false;placeholder.hidden=true;}}).catch(()=>{if(b.isConnected)placeholder.textContent='Photo unavailable; tap to retry';});
         b.addEventListener('click',()=>choose(item));list.append(b);
       }
       start.hidden=true;

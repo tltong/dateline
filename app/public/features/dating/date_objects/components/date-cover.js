@@ -13,7 +13,7 @@ export function dateCoverFields(d={}){
  '<p class="fine">This picture appears on your date card. Use your own photo of the experience, without an address, identifying venue details or people who have not agreed to be shown. If you do not add a photo, we use the date category image.</p>'+
  dateCoverImage(d,{className:'date-cover-preview',lazy:false})+
  '<label>'+(d.hasCoverPhoto?'Replace date photo':'Upload date photo')+'<input type="file" name="coverPhoto" accept="image/jpeg,image/png,image/webp"></label>'+
- (d.hasCoverPhoto?'<label class="cover-remove"><input type="checkbox" name="removeCover" value="1"> Remove photo and use category image</label>':'')+'</section>';
+ '<button type="button" class="dl-btn-secondary" data-use-category-photo>Use category photo</button>'+(d.hasCoverPhoto?'<input type="checkbox" name="removeCover" value="1" hidden>':'')+'</section>';
 }
 export async function collectDateCover(f){
  const file=f.elements.coverPhoto?.files?.[0];if(!file?.size)return f.elements.removeCover?.checked?null:undefined;
@@ -30,7 +30,7 @@ export async function loadDateCover(call,img){
 }
 export function attachDateCoverEditor(root){
  const editor=root.querySelector('.date-cover-editor');if(!editor)return ()=>{};
- const form=editor.closest('form'),input=form.elements.coverPhoto,remove=form.elements.removeCover,type=form.elements.dateType,preview=editor.querySelector('img');
+ const form=editor.closest('form'),input=form.elements.coverPhoto,remove=form.elements.removeCover,type=form.elements.dateType,preview=editor.querySelector('img'),useCategory=editor.querySelector('[data-use-category-photo]');
  const initial=preview.src, fallback=()=>dateFallback(type?.value||editor.dataset.dateType||'Other');let url=null;
  const update=()=>{
   if(url){URL.revokeObjectURL(url);url=null;}
@@ -39,6 +39,7 @@ export function attachDateCoverEditor(root){
   else if(!preview.dataset.dateCover){preview.dataset.localPreview='1';preview.src=fallback();}
   else{delete preview.dataset.localPreview;preview.src=loadedCovers.get(preview)||initial;}
  };
+ useCategory?.addEventListener('click',()=>{input.value='';if(remove)remove.checked=true;update();});
  input.addEventListener('change',()=>{if(remove&&input.files?.length)remove.checked=false;update();});remove?.addEventListener('change',()=>{if(remove.checked)input.value='';update();});type?.addEventListener('change',update);
  return ()=>{if(url)URL.revokeObjectURL(url);};
 }

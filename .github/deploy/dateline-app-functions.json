@@ -1,7 +1,11 @@
 {
-  "mode": "release",
+  "mode": "verify",
   "functions": [
-    "listDiscoverableDates"
+    "getMyOnboarding",
+    "getMyPaymentStatus",
+    "stripeWebhook",
+    "advanceDateLifecycle",
+    "datelineApi"
   ],
-  "request": "Approved host-age multi-select filter: maintain single-age compatibility"
+  "request": "Default to verification; a release requires an explicit request on main"
 }

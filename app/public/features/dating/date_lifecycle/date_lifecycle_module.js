@@ -52,7 +52,7 @@ export async function renderDateDetails({ctx,state,user={uid:''},call,current,ui
  function conversation(id,person,t){
   return (t?chatView(t,me,d.dateId):'<div class="thread date-thread"><p class="empty">Date updates will appear here.</p></div>')+
    (t?.next?btn('older','Older messages','data-guest="'+E(id)+'" data-cursor="'+E(JSON.stringify(t.next))+'"'):'') +
-   (t?.canPost?'<div class="thread-actions">'+form('completed','<input type="hidden" name="guestId" value="'+E(id)+'">'+inpt('text','One post-date message','','required maxlength="600"')+'<label>Optional photo<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>','Post entry')+'</div>':'');
+   (t?.canPost?'<div class="thread-actions">'+form('completed','<input type="hidden" name="guestId" value="'+E(id)+'">'+inpt('text','One post-date message','','required maxlength="600"')+'<label class="post-date-photo">Optional photo<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>','Post entry')+'</div>':'');
  }
  if(host&&peopleRows.length){
   html+='<section class="panel applicant-conversations"><h2>Applicant Conversations</h2>'+

@@ -26,6 +26,7 @@ const byPath=new Map(Object.entries(pages).map(([view,path])=>[path,view]));
 const identifier=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(value)?value:null;
 const stamp=value=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=0?value:null;
 const text=value=>typeof value==='string'?value.slice(0,120):'';
+export const HOST_AGE_RANGES=Object.freeze(['18-24','25-34','35-44','45-54','55+']);
 const filters=['city','country','fromDisplay','toDisplay','dateType','whoPays','prestige','hostGender','ageRange','openTo'];
 const filterDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)?v:'';
 export function pageHref(view,context={}){
@@ -46,7 +47,7 @@ export function pageHref(view,context={}){
   if(['success','cancel'].includes(context.checkout))p.set('checkout',context.checkout);
   if(context.needTokens===true)p.set('needTokens','1');
  }
- if(view==='discover'&&context.filters){for(const k of filters){const v=text(context.filters[k]);if(v)p.set(k,v);}if(Array.isArray(context.filters.prestiges))for(const v of context.filters.prestiges)if(['$','$$','$$$'].includes(v))p.append('prestiges',v);}
+ if(view==='discover'&&context.filters){for(const k of filters){const v=text(context.filters[k]);if(v)p.set(k,v);}if(Array.isArray(context.filters.ageRanges))for(const v of new Set(context.filters.ageRanges))if(HOST_AGE_RANGES.includes(v))p.append('ageRanges',v);if(Array.isArray(context.filters.prestiges))for(const v of context.filters.prestiges)if(['$','$$','$$$'].includes(v))p.append('prestiges',v);}
  return path+(p.size?'?'+p.toString():'');
 }
 export function readRoute(href){
@@ -68,6 +69,7 @@ export function readRoute(href){
  }
  if(view==='discover'){
    const values=Object.fromEntries(filters.map(k=>[k,text(url.searchParams.get(k))]).filter(([,v])=>v));
+   const ages=[...new Set(url.searchParams.getAll('ageRanges').filter(v=>HOST_AGE_RANGES.includes(v)))];if(ages.length){values.ageRanges=ages;delete values.ageRange;}
    const ps=[...new Set(url.searchParams.getAll('prestiges').filter(x=>['$','$$','$$$'].includes(x)))];if(ps.length){values.prestiges=ps;delete values.prestige;}
    if(Object.keys(values).length){
      values.fromDisplay=filterDate(values.fromDisplay??'');values.toDisplay=filterDate(values.toDisplay??'');
