@@ -7,6 +7,7 @@ export function attachProfileVideo(wrapper,call){
  const {signal}=controller;
  const $=s=>wrapper.querySelector(s);
  const player=$('[data-video-player]'), play=$('[data-video-play]'), poster=$('[data-video-poster]'), clip=$('[data-video-clip]');
+ const dialog=$('.video-fullscreen');
  const file=$('[data-video-file]'), start=$('[data-video-start]'), trim=$('[data-video-trim]'), stamp=$('[data-video-stamp]');
  const preview=$('[data-video-preview]'), save=$('[data-video-save]'), remove=$('[data-video-remove]'), status=$('[data-video-status]');
  const target=wrapper.dataset.videoUid?{uid:wrapper.dataset.videoUid}:wrapper.dataset.videoDate?{dateId:wrapper.dataset.videoDate}:{};
@@ -36,12 +37,14 @@ export function attachProfileVideo(wrapper,call){
    const r=await api(call,'read',{...target,asset:'clip'});
    if(signal.aborted)return;
    if(!r.hasVideo)throw Error('Video no longer available.');
-   clearClip();clipUrl=mediaUrl(r,'video/mp4');clip.src=clipUrl;clip.hidden=false;play.hidden=true;
+   clearClip();clipUrl=mediaUrl(r,'video/mp4');clip.src=clipUrl;clip.hidden=false;dialog.showModal();
    clip.play().catch(()=>{status.textContent='Press Play in the video player.';});
   }catch(e){if(!signal.aborted)status.textContent=e?.code==='functions/not-found'?'Video unavailable.':e.message||'Could not open that video.';}
   finally{play.disabled=false;}
  },{signal});
 
+ dialog.querySelector('[data-video-close]').addEventListener('click',()=>dialog.close(),{signal});
+ dialog.addEventListener('close',()=>clearClip(),{signal});
  if(file){
   file.addEventListener('change',async()=>{
    const candidate=file.files?.[0];clearSelection();
@@ -91,5 +94,5 @@ export function attachProfileVideo(wrapper,call){
   },{signal});
  }
  void updatePlayer();
- return ()=>{controller.abort();clearClip();clearSelection();disposeUrl(posterUrl);};
+ return ()=>{controller.abort();if(dialog.open)dialog.close();clearClip();clearSelection();disposeUrl(posterUrl);};
 }

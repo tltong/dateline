@@ -1,3 +1,4 @@
+import {createPhotoViewer} from '../../../utils/ui/photo_viewer/photo_viewer.js';
 import {firebaseConfig,useEmulators} from '../../../utils/firebase/firebase-config.js';
 const root=document.querySelector('#shared-date'),status=document.querySelector('#share-status');
 const token=location.hash.slice(1);
@@ -33,17 +34,18 @@ function show(d){
  if(d.locationNote)plan.append(dom('p','Location note: '+d.locationNote));
  if(d.concludedAt&&d.status==='concluded')plan.append(dom('p','Marked complete at '+when(d.concludedAt,d.timeZone)+'.'));
  const people=section('Participants'),grid=dom('div');grid.className='shared-people';people.append(grid);
- const pictures=[];
+ const pictures=[];const viewer=createPhotoViewer({container:root,load:item=>item.img.src});
  for(const [person,p] of d.people.entries()){
   const box=dom('div'),photos=dom('div');photos.className='shared-photos';
   box.append(dom('h3',p.displayName));
   if(p.profileVerified){const badge=dom('span','Profile verified');badge.className='tag';box.append(badge);}
   box.append(photos);grid.append(box);
-  for(let index=0;index<p.photoCount;index++)pictures.push(async()=>{
+  const order=Array.from({length:p.photoCount},(_,i)=>i).sort((a,b)=>Number(!!p.photoVerified?.[b])-Number(!!p.photoVerified?.[a]));
+  for(const index of order)pictures.push(async()=>{
    const a=await read('photo',{person,index});
    if(!root.contains(photos)||!['image/jpeg','image/png','image/webp'].includes(a.type)||!/^[a-z0-9+/]+={0,2}$/i.test(a.data))return;
    const img=dom('img');img.alt=p.displayName+' profile photo '+(index+1);
-   img.src='data:'+a.type+';base64,'+a.data;const tile=dom('div');tile.append(img);
+   img.src='data:'+a.type+';base64,'+a.data;const tile=dom('div'),button=dom('button');button.type='button';button.className='shared-photo-open';button.setAttribute('aria-label','Open '+img.alt);button.append(img);tile.append(button);button.dataset.verified=String(!!p.photoVerified?.[index]);button.onclick=()=>{const items=[...photos.querySelectorAll('.shared-photo-open')];viewer.open(items.map(x=>({img:x.querySelector('img'),verified:x.dataset.verified==='true'})),items.indexOf(button));};
    if(p.photoVerified?.[index]){const badge=dom('small','Photo verified');badge.className='photo-verification-label';tile.append(badge);}
    photos.append(tile);
   });

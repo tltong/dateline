@@ -1,2 +1,2 @@
-const names=new Set(['heart','pin','calendar','coin','person','search','people']);
-export function icon(name){return names.has(name)?'<svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/ui.svg#'+name+'"></use></svg>':'';}
+const names={heart:'icon-heart',pin:'icon-location',calendar:'nav-dates',coin:'nav-tokens',person:'nav-profile',search:'nav-discovery',people:'nav-contacts',verified:'icon-verified',plus:'icon-plus',shield:'icon-safety-shield'};
+export function icon(name){return Object.hasOwn(names,name)?'<svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/assets/icons/dateline-icons-sprite.svg#'+names[name]+'"></use></svg>':'';}

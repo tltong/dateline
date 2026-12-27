@@ -8,7 +8,7 @@ import {renderNewDate,renderEditDate,renderMyDates} from './features/dating/date
 import {attachVenuePicker,handleVenuePick} from './features/dating/date_objects/components/venue_picker.js';
 import {renderDiscovery,renderDatePreview} from './features/dating/date_discovery/date_discovery_module.js';
 import {renderInteractions,renderDateDetails,renderGuestProfile} from './features/dating/date_lifecycle/date_lifecycle_module.js';
-import {renderWallet,tokenWalletContext,safeCheckoutUrl} from './features/payments/token_wallet/token_wallet_module.js?v=sandbox-wallet-1';
+import {renderWallet,tokenWalletContext,safeCheckoutUrl} from './features/payments/token_wallet/token_wallet_module.js?v=dateline-ui-2';
 import {renderInbox} from './features/notifications/notifications_module.js';
 import {renderBlock,renderAdmin} from './features/safety/safety_module.js';
 import {createClient,useEmulators} from './utils/firebase/firebase-client.js';
@@ -22,8 +22,10 @@ let {view,ctx}=readRoute(location.href);
 const historyNavigation=performance.getEntriesByType('navigation')[0]?.type;
 if(view==='discover'&&historyNavigation==='back_forward'&&history.state?.discovery?.url===location.href)
  ctx.restoreDiscovery=history.state.discovery;
+function savedDiscovery(){try{const x=JSON.parse(sessionStorage.getItem('dateline:discovery')||'null');return x&&x.uid===user?.uid?x:null;}catch{return null;}}
+function savedDiscoveryHref(){const s=savedDiscovery();return s?safeReturnPath(s.url,location.origin)||pageHref('discover'):pageHref('discover');}
 function rememberDiscovery(){
- if(view==='discover')history.replaceState({...history.state,discovery:{url:location.href,scroll:scrollY,pages:ctx.pageCount??1}},'');
+ if(view==='discover'&&user){const snapshot={uid:user.uid,url:location.href,scroll:scrollY,pages:ctx.pageCount??1};history.replaceState({...history.state,discovery:snapshot},'');try{sessionStorage.setItem('dateline:discovery',JSON.stringify(snapshot));}catch{}}
 }
 addEventListener('pagehide',()=>{rememberDiscovery();if(['mine','dateDetail','favorites','blockedContacts'].includes(view))history.replaceState({...history.state,screenScroll:{url:location.href,scroll:scrollY}},'');});
 addEventListener('pageshow',e=>{
@@ -44,19 +46,19 @@ const thumb=(d,i=0)=>'<img class="thumb" alt="" data-date-photo="'+E(d)+'" data-
 const tag=t=>t?'<span class="tag">'+E(t)+'</span>':'';
 const card=(d,action)=>{
  const profileUrl=action==='datePreview'?E(pageHref('hostProfile',{dateId:d.dateId})):null;
- const portrait=d.host?.photo?thumb(d.dateId):'';
+ const portrait=d.host?.photo?thumb(d.dateId,d.host.mainPhotoIndex??0):'';
  const picture=portrait?(profileUrl?'<a class="discovery-avatar" href="'+profileUrl+'" aria-label="View profile of '+E(d.host.displayName)+'">'+portrait+'</a>':portrait):'<span class="discovery-avatar avatar-placeholder">'+icon('person')+'</span>';
- const name=profileUrl?'<a href="'+profileUrl+'">'+E(d.host?.displayName||'View host profile')+'</a>':E(d.host?.displayName||'');
- return '<article class="card discovery-card"><div class="discovery-card-top">'+picture+'<div class="discovery-host"><span class="fine">Hosted by</span><div>'+name+' '+profileBadge(d.host?.profileVerified)+'</div></div></div><h3>'+E(d.customDateType||d.dateType)+'</h3>'+
+ const name=profileUrl?'<a href="'+profileUrl+'">'+E(d.host?.displayName||'View host profile')+(Number.isInteger(d.host?.age)?', '+E(d.host.age):'')+'</a>':E(d.host?.displayName||'');
+ return '<article class="card discovery-card"><h3>'+E(d.customDateType||d.dateType)+'</h3><div class="discovery-card-top">'+picture+'<div class="discovery-host"><span class="fine">Hosted by</span><div>'+name+' '+profileBadge(d.host?.profileVerified)+'</div></div></div>'+
   '<p class="date-meta">'+icon('calendar')+E(fmt(d.startsAt,d.timeZone))+'</p>'+
   (d.area?'<p class="date-meta approximate-area" title="Approximate area; exact venue is shared only after confirmation">'+icon('pin')+'Near '+E(d.area)+(d.city?', '+E(d.city):'')+'</p>':'')+
-  '<div class="date-tags">'+tag(d.whoPays)+tag(d.prestige)+tag(d.openTo)+tag(d.status||d.state)+(d.host?.mainPhotoVerified?tag('Photo verified'):'')+'</div>'+(d.comment?'<p class="date-comment">'+E(d.comment)+'</p>':'')+btn(action,'Open date','class="card-open" data-id="'+E(d.dateId)+'"')+'</article>';
+  '<div class="date-tags">'+tag(d.whoPays)+tag(d.prestige)+tag(d.openTo?'Open to '+d.openTo:'')+tag(d.status||d.state)+tag(Number.isInteger(d.applicationCount)?d.applicationCount+' applicant'+(d.applicationCount===1?'':'s'):'')+((d.host?.preferredPhotoVerified??d.host?.mainPhotoVerified)?tag('Photo verified'):'')+'</div>'+(d.comment?'<p class="date-comment">'+E(d.comment)+'</p>':'')+btn(action,'Open date','class="card-open" data-id="'+E(d.dateId)+'"')+'</article>';
 };
 function setNav(){
  if(!user){nav.replaceChildren();return;}
  const links=[['discover','Discovery','search'],['mine','Dates','calendar'],['wallet','Tokens','coin'],['profile','Profile','person'],['favorites','My Contacts','people']];
  const groups={discover:['discover','datePreview','hostProfile'],mine:['mine','newDate','editDate','dateDetail','guestProfile','applications','invites','chat','safetyDashboard','inbox'],wallet:['wallet'],profile:['profile','deleteConfirm'],favorites:['favorites','blockedContacts','favoriteProfile','blockConfirm']};
- nav.innerHTML=links.map(([a,b,i])=>a==='out'?btn(a,b):'<a data-page="'+E(a)+'" href="'+E(pageHref(a))+'"'+(groups[a]?.includes(view)?' aria-current="page"':'')+'>'+icon(i)+'<span>'+E(b)+'</span></a>').join('');
+ nav.innerHTML=links.map(([a,b,i])=>a==='out'?btn(a,b):'<a data-page="'+E(a)+'" href="'+E(a==='discover'?savedDiscoveryHref():pageHref(a))+'"'+(groups[a]?.includes(view)?' aria-current="page"':'')+'>'+icon(i)+'<span>'+E(b)+'</span></a>').join('');
  if(state?.eligible)call('countUnreadNotifications').then(r=>{const x=nav.querySelector('[data-page="mine"]');if(x){x.querySelector('.nav-badge')?.remove();const count=r.attentionCount??r.count;if(count){const badge=document.createElement('span');badge.className='nav-badge';badge.textContent=count>100?'100+':count;badge.setAttribute('aria-label',count+' dates need attention');x.append(badge);}}}).catch(()=>{});
 }
 function screen(v,x={}){
@@ -83,7 +85,7 @@ function photo(target,asset){if(target&&asset?.data&&['image/jpeg','image/png','
 function loadThumbs(){
  const pending=[...root.querySelectorAll('[data-date-photo]:not([data-profile-image]),[data-contact-photo]')];
  const observer=new IntersectionObserver(entries=>{
-  for(const row of entries)if(row.isIntersecting){const img=row.target;observer.unobserve(img);(img.dataset.contactPhoto?connectionCall(call,'favoritePhoto',{targetUid:img.dataset.contactPhoto,index:0}):call('getDateProfilePhoto',{dateId:img.dataset.datePhoto,index:Number(img.dataset.index??0),...(img.dataset.guest?{guestId:img.dataset.guest}:{})})).then(r=>photo(img,r)).catch(()=>img.remove());}
+  for(const row of entries)if(row.isIntersecting){const img=row.target;observer.unobserve(img);(img.dataset.contactPhoto?connectionCall(call,'favoritePhoto',{targetUid:img.dataset.contactPhoto,index:Number(img.dataset.index??0)}):call('getDateProfilePhoto',{dateId:img.dataset.datePhoto,index:Number(img.dataset.index??0),...(img.dataset.guest?{guestId:img.dataset.guest}:{})})).then(r=>photo(img,r)).catch(()=>img.remove());}
  });
  for(const img of pending)observer.observe(img);
 }
@@ -115,6 +117,7 @@ async function render(){
  clearTimeout(activeDateTimer);releaseProfilePhotos();releaseProfilePhotos=()=>{};
  const seq=++version, renderUser=user;status.textContent='';setNav();
  if(!user){
+  try{sessionStorage.removeItem('dateline:discovery');}catch{}
   if(view!=='login'){rememberDestination();replace('login');return;}
   const login=document.querySelector('#sign-in-form');
   if(login){root.replaceChildren(login.content.cloneNode(true));const auth=root.querySelector('#auth');auth?.addEventListener('change',e=>{if(e.target.name!=='mode')return;const registering=e.target.value==='register';auth.querySelector('.auth-heading').textContent=registering?'Create your account':'Welcome back';auth.querySelector('.auth-intro').textContent=registering?'Start with your email and a password.':'Enter your details to continue.';auth.elements.password.autocomplete=registering?'new-password':'current-password';});}
@@ -130,12 +133,13 @@ async function render(){
   const renderer=renderers[view];
   if(!renderer){replace('discover');return;}
   const ui={E,form,fields,inpt,select,btn,tag,fmt,rowDates,actionForm,T,PAY,OPEN,PRE};
+  if(view==='discover'&&!ctx.restoreDiscovery){const saved=savedDiscovery();if(saved?.url===location.href)ctx.restoreDiscovery=saved;}
   const html=await renderer({view,ctx,state,user,filter,call,current,useEmulators,ui});
   if(!current())return;
   show(html);
   if(view==='mine'&&Number.isFinite(ctx.nextCheckInAt))activeDateTimer=setTimeout(()=>{if(current()&&!root.querySelector('[data-safety-photo]')?.files?.length)void render();},Math.min(2147483647,Math.max(0,ctx.nextCheckInAt-Date.now()+200)));
   if(['dateDetail','chat'].includes(view))call('listMyNotifications').then(async rows=>{const matched=rows.filter(r=>!r.data.readAt&&r.data.dateId===ctx.dateId&&(!ctx.date?.viewerIsHost||!r.data.guestId||r.data.guestId===ctx.guestId));await Promise.all(matched.map(row=>call('markNotificationRead',{notificationId:row.id})));if(current()&&matched.length)setNav();}).catch(()=>{});
-  if(view==='discover')root.querySelector('[name=city]')?.addEventListener('change',e=>e.target.form.requestSubmit());
+  if(view==='discover'){root.querySelector('[name=city]')?.addEventListener('change',e=>e.target.form.requestSubmit());if(matchMedia('(min-width: 901px)').matches)root.querySelector('.optional-filters')?.setAttribute('open','');}
   if(view==='profile'&&!root.querySelector('[data-action=out]'))root.insertAdjacentHTML('beforeend',btn('out','Sign out'));
   if(admin&&view==='profile')root.insertAdjacentHTML('beforeend','<p><a href="'+E(pageHref('admin'))+'">Admin</a></p>');
   if(historyNavigation==='back_forward'&&history.state?.screenScroll?.url===location.href)requestAnimationFrame(()=>{if(current())window.scrollTo(0,history.state.screenScroll.scroll);});
@@ -178,6 +182,7 @@ async function render(){
   releaseProfilePhotos=()=>{releaseVerification();releasePhotos();releaseVideo();};
  }catch(e){if(seq===version){root.innerHTML='<p class="empty">'+E(e.message)+'</p>';}}
 }
+function showTokenDialog(wallet){const dialog=document.createElement('dialog');dialog.className='token-alert';dialog.innerHTML='<h2>Not enough tokens</h2><p>You need one token to complete this action.</p><div class="actions"><button type="button" data-close>Close</button><a class="dl-btn-primary" href="'+E(pageHref('wallet',wallet))+'">Open token wallet</a></div>';document.body.append(dialog);dialog.querySelector('[data-close]').onclick=()=>dialog.close();dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();}
 function actionForm(title,action,guest=''){
  return form('lifecycle','<input type="hidden" name="call" value="'+E(action)+'"><input type="hidden" name="guestId" value="'+E(guest)+'">'+inpt('message','Optional short note','','maxlength="600"'),title);
 }
@@ -186,7 +191,9 @@ async function click(b){
  const a=b.dataset.action;
  if(safetyModule?.safetyActions.has(a))return safetyModule.handleSafetyAction(a,b,{call,render,status,ui:{E,fmt,btn}});
  if(['discover','mine','applications','invites','wallet','profile','admin','inbox','newDate'].includes(a))return screen(a);
- if(a==='out'){signedOut=true;restoreDestination();return client.out();}
+ if(a==='out'){signedOut=true;restoreDestination();try{sessionStorage.removeItem('dateline:discovery');}catch{}return client.out();}
+ if(a==='togglePassword'){const input=b.closest('form').elements.password;const show=input.type==='password';input.type=show?'text':'password';b.textContent=show?'Hide':'Show';b.setAttribute('aria-label',show?'Hide password':'Show password');b.setAttribute('aria-pressed',String(show));return;}
+ if(a==='retryProfileActions'){const node=b.closest('[data-profile-connections]');return loadConnectionActions(node,{call,ui:{E,btn},current:()=>node.isConnected});}
  if(a==='google')return client.google();
  if(a==='complete'){
    const editor=root.querySelector('form#profile');
@@ -203,10 +210,11 @@ async function click(b){
  if(a==='editDate')return screen('editDate',{date:ctx.date});
  if(a==='guestProfile')return screen('guestProfile',{date:ctx.date,guestId:b.dataset.guest});
  if(a==='chat'||a==='selectThread')return screen('dateDetail',{date:ctx.date,guestId:b.dataset.guest});
- if(a==='older')return screen('dateDetail',{...ctx,before:JSON.parse(b.dataset.cursor)});
+ if(a==='older')return screen('dateDetail',{...ctx,guestId:b.dataset.guest||ctx.guestId,before:JSON.parse(b.dataset.cursor)});
  if(a==='seed'){await call('seedMyTestTokens',{requestId:rid()});return render();}
  if(a==='refreshWallet')return render();
  if(a==='buyTestTokens'){
+   if(!window.confirm('This is a test purchase. No real money will be charged. Continue?'))return;
    const r=await call('startTokenPurchase',{packId:b.dataset.pack,requestId:b.dataset.requestId??=rid(),
     ...(ctx.dateId?{dateId:ctx.dateId}:{}),...(ctx.guestId?{guestId:ctx.guestId}:{})});
    const url=safeCheckoutUrl(r.url);
@@ -260,21 +268,23 @@ async function saveProfileForm(fields,editing,requirePhoto=editing){
  status.textContent='Saving profile…';
  const photos=await collectProfilePhotos(state.draft?.photos??[],fields,
    async file=>client.upload(await prepareProfilePhoto(file)),requirePhoto);
- const profile=Object.fromEntries(Object.entries(fields).filter(([k])=>!/^(photo|removePhoto|mainPhoto)/.test(k)));
+ const profile=Object.fromEntries(Object.entries(fields).filter(([k])=>k!=='birthYear'&&!/^(photo|removePhoto|mainPhoto)/.test(k)));
  await call(editing?'updateMyProfile':'saveProfileDraft',{profile:{...profile,photos}});
  status.textContent='';
 }
 async function submit(f){
  const x=data(f);
- if(f.id==='auth')return client[x.mode](x.email,x.password);
+ if(f.id==='auth'){const error=f.querySelector('#auth-error');error.hidden=true;try{return await client[x.mode](x.email,x.password);}catch(e){error.textContent=x.mode==='signIn'?'Unable to sign in. Check your email and password and try again.':'Unable to create account. Check your details and try again.';error.hidden=false;return;}}
  if(f.id==='age'){
    await call(state.registered?'updateBirthYear':'initializeAccount',{birthYear:Number(x.birthYear)});await refresh();return screen(state.eligible&&!state.complete?'profile':state.eligible?'discover':'profile');
  }
  if(f.id==='profile'){
+   if(x.birthYear&&Number(x.birthYear)!==state.birthYear){await call('updateBirthYear',{birthYear:Number(x.birthYear)});await refresh();if(!state.eligible){ctx.editProfile=false;return render();}}
    await saveProfileForm(x,state.complete);await refresh();ctx.editProfile=false;return render();
  }
  if(f.id==='filters'){
    const {from,to,...rest}=x;filter={...rest,country:state.draft?.country||filter.country,fromDisplay:from,toDisplay:to};
+   if(from&&to&&to<from)throw new Error('Choose an end date on or after the start date.');
    if(from)filter.from=Date.parse(from+'T00:00:00+08:00')-1;
    if(to)filter.to=Date.parse(to+'T23:59:59+08:00');
    return screen('discover',{filters:filter});
@@ -290,13 +300,13 @@ async function submit(f){
  }
  if(f.id==='lifecycle'){
    if(x.call==='cancelDate'&&!window.confirm('Cancel this date or your participation?'))return;
-   const r=await call(x.call,{dateId:ctx.date.dateId,guestId:x.guestId||undefined,message:x.message,requestId:f.dataset.requestId??=rid()});
+   let r;try{r=await call(x.call,{dateId:ctx.date.dateId,guestId:x.guestId||undefined,message:x.message,requestId:f.dataset.requestId??=rid()});}catch(error){const wallet=tokenWalletContext(error,x.call,ctx.date.dateId,x.guestId||ctx.guestId);if(!wallet)throw error;return showTokenDialog(wallet);}
    return screen('dateDetail',{dateId:ctx.date.dateId,guestId:x.guestId||ctx.guestId});
  }
  if(f.id==='invite'){const ids=new FormData(f).getAll('guestId');if(!ids.length)throw new Error('Select at least one favorite contact.');if(!window.confirm('Invite '+ids.length+' contact'+(ids.length===1?'':'s')+' to apply?'))return;let done=0;for(const guestId of ids){try{await call('inviteToDate',{dateId:ctx.date.dateId,guestId,message:x.message,requestId:rid()});done++;}catch(e){await render();status.textContent=done+' invited. '+e.message;return;}}return render();}
  if(f.id==='completed'){
    const photoId=x.photo?.size?await client.upload(await prepareProfilePhoto(x.photo)):null;
-   await call('postCompletedDateEntry',{dateId:ctx.date.dateId,guestId:ctx.guestId,text:x.text,photoId});return render();
+   await call('postCompletedDateEntry',{dateId:ctx.date.dateId,guestId:x.guestId||ctx.guestId,text:x.text,photoId});return render();
  }
  if(f.id==='reportMessage'){
    await call('reportAbuse',{kind:'message',dateId:ctx.date.dateId,guestId:ctx.guestId,messageId:x.messageId,reason:x.reason,requestId:f.dataset.requestId??=rid()});status.textContent='Report submitted privately.';return;
