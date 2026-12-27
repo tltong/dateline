@@ -31,6 +31,7 @@ Check whether an existing component can be reused or extended before creating a 
 ### Shared static assets
 
 - Store reusable, application-owned UI images, illustrations and logos in `app/public/assets/images/`, and shared icons in `app/public/assets/icons/`. Use descriptive, consistent filenames and reference the same asset from every consuming page rather than duplicating it.
+- Store shared, application-owned promotional videos and captions in `app/public/assets/videos/`; optimize display variants and attach a source only after explicit user interaction.
 - Keep genuinely feature-specific artwork with its owning feature; move it into the shared assets folder when it becomes reusable. Version these static assets in GitHub and deploy them with Firebase Hosting. Optimize image dimensions and file sizes for mobile, prefer SVG for suitable icons, and provide accessible labels or alternative text where appropriate.
 - Keep user-uploaded profile photos, videos, messages and safety media in their existing access-controlled Firebase Storage or backend storage paths. Never store personal or private user media in the public assets directory or GitHub.
 

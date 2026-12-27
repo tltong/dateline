@@ -6,9 +6,10 @@ import {profileGallery,profileRows,profileBadge} from '../../accounts/profile_ma
 export async function renderDiscovery({view,ctx,state,user,filter,call,current,useEmulators,ui}){
  const {E,form,fields,inpt,select,btn,tag,fmt,rowDates,actionForm,T,PAY,OPEN,PRE}=ui;
  let html='';
+ const promo='<footer class="discovery-promo"><button type="button" class="promo-video-trigger" data-open-promo-video aria-haspopup="dialog"><span class="promo-play" aria-hidden="true"></span>How Dateline works</button></footer>';
 
    filter.country=state.draft?.country||filter.country;
-   if(!state.draft?.country)return '<h1>Discovery</h1><p>Set your country in Profile to find dates.</p>';
+   if(!state.draft?.country)return '<h1>Discovery</h1><p>Set your country in Profile to find dates.</p>'+promo;
    const cities=new Set();let after=null;
    do{const page=await call('listDiscoverableDates',{country:filter.country,city:'',...(after?{after}:{})});if(!current())return '';for(const city of page.cities??[])cities.add(city);after=page.next;}while(after);
    if(!cities.has(filter.city))filter.city=[...cities].sort((a,b)=>a.localeCompare(b))[0]||'';
@@ -29,7 +30,7 @@ export async function renderDiscovery({view,ctx,state,user,filter,call,current,u
    html='<h1>Discovery</h1>'+quick+'<div class="discovery-filterbar"><p class="fine discovery-country">'+icon('pin')+E(({MY:'Malaysia',SG:'Singapore'})[filter.country]??filter.country)+'</p>'+form('filters',
      (cities.size?select('city','City',[...cities].sort((a,b)=>a.localeCompare(b)),filter.city,true):'<label>City<select name="city" disabled><option>Currently no dates available</option></select></label>')+
      '<details class="optional-filters"'+(['fromDisplay','toDisplay','dateType','whoPays','prestige','prestiges','hostGender','ageRange'].some(k=>filter[k])?' open':'')+'><summary>Filters</summary>'+fields('<details class="date-range"><summary>'+E(filter.fromDisplay||filter.toDisplay?[filter.fromDisplay||'Any start',filter.toDisplay||'Any end'].join(' – '):'Select date range')+'</summary><div class="range-fields">'+inpt('from','Start date',filter.fromDisplay||'','type="date"')+inpt('to','End date',filter.toDisplay||'','type="date"')+'</div></details>'+select('dateType','Date Type',T,filter.dateType)+select('whoPays','Who Pays',PAY,filter.whoPays)+prestige+select('ageRange','Host age',['18-24','25-34','35-44','45-54','55+'],filter.ageRange)+'<label>Host gender<select name="hostGender"><option value="">Any</option><option value="Man"'+(filter.hostGender==='Man'?' selected':'')+'>Male</option><option value="Woman"'+(filter.hostGender==='Woman'?' selected':'')+'>Female</option></select></label>')+'</details>',
-     'Apply filters')+'</div><div id="results" class="grid discovery-grid">'+(filter.city?rowDates(r.dates,'datePreview'):'<p class="empty">'+(cities.size?'Choose a city to find dates.':'Currently no dates available.')+'</p>')+'</div><div id="more">'+(r.next?btn('more','More dates'):'')+'</div>';
+     'Apply filters')+'</div><div id="results" class="grid discovery-grid">'+(filter.city?rowDates(r.dates,'datePreview'):'<p class="empty">'+(cities.size?'Choose a city to find dates.':'Currently no dates available.')+'</p>')+'</div><div id="more">'+(r.next?btn('more','More dates'):'')+'</div>'+promo;
 
  return html;
 }
