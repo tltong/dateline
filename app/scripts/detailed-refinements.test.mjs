@@ -22,7 +22,9 @@ test('date preview leads with date, age and applicant count, no self-reported pr
  const html=await renderDatePreview({ctx:{dateId:'date1'},state:{complete:true},call:async()=>data,current:()=>true,ui});
  assert.ok(html.indexOf('Date details')<html.indexOf('Hosted by'));
  assert.match(html,/Open to women/);assert.match(html,/2 applicants/);assert.match(html,/Host, 31/);
- assert.doesNotMatch(html,/Hidden job|Private venue/);
+ assert.doesNotMatch(html,/Hidden job|Private venue|View host profile/);
+ assert.equal((html.match(/<h2>Hosted by <a href=/g)||[]).length,1);
+ assert.equal((html.match(/<section class="panel host-summary">.*?<\/section>/g)||[])[0].match(/<a href=/g).length,1);
 });
 test('host gender selection survives navigation independently of Open To',()=>{
  const url=pageHref('discover',{filters:{city:'KL',hostGender:'Woman',fromDisplay:'2027-01-01',toDisplay:'2027-01-31'}});

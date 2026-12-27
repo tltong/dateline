@@ -46,3 +46,10 @@ test('verification choices use saved photo thumbnails and short consent text',as
 test('Google sign in keeps its existing action and shows a local official mark',async()=>{
  const s=await read('features/accounts/onboarding/pages/sign-in/sign-in.html');assert.match(s,/data-action="google"><img src="\/assets\/icons\/google-sign-in.png"/);
 });
+
+test('verified badge explains the real selfie match without technical or demo wording',async()=>{
+ const app=await read('app.js');
+ const dialog=app.split("if(b.dataset.action==='explainVerification')")[1].split('dialog.showModal()')[0];
+ assert.ok(dialog.includes('Profile verified means at least one profile photo matched a live selfie, giving you greater confidence that the person looks like their photo. It is not a full identity or safety check.'));
+ assert.doesNotMatch(dialog,/demo/i);
+});

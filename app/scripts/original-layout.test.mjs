@@ -13,7 +13,9 @@ function ordered(html,...parts){
 }
 test('Create Date puts time, location and dropdowns in the original order',()=>{
  const html=renderNewDate({state:{complete:true,draft:{country:'SG'}},ui});
- ordered(html,'Select Date &amp; Time','Date Location','Country','City','Enter location','Location note (optional)','Date Type','Who Pays','Open To','Prestige','Other comments','>Create Date<');
+ ordered(html,'Select Date &amp; Time','Date Location','Country','City','Enter location','Location note (optional)','Date Type','Who Pays','Open To','Prestige','About this date','>Create Date<');
+ assert.match(html,/name="comment" rows="3" maxlength="1000" aria-describedby="date-comment-privacy" placeholder="Tell people what makes this date special\. Give them a reason to join you\."/);
+ assert.match(html,/<\/textarea><\/label><p class="fine" id="date-comment-privacy">Do not include the exact address\.<\/p>/);
  assert.match(html,/name="countryDisplay" value="Singapore" readonly/);
  assert.match(html,/name="city" value="" readonly/);
  const els=Object.fromEntries(['placeId','country','city','area','timeZone'].map(k=>[k,{value:''}]));
