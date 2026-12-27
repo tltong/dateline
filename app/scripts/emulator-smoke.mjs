@@ -98,6 +98,8 @@ const visible=(await call(guest,'listDiscoverableDates',{city:'Kuala Lumpur',cou
 assert.ok(visible);assert.equal(visible.placeId,undefined);assert.equal(visible.hasCoverPhoto,true);assert.equal(visible.data,undefined);
 assert.ok((await call(guest,'listDiscoverableDates',{city:'Kuala Lumpur',country:'MY',ageRange:'35-44',prestiges:['$','$$']})).dates.some(x=>x.dateId===d));
 assert.ok(!(await call(guest,'listDiscoverableDates',{city:'Kuala Lumpur',country:'MY',ageRange:'18-24',prestiges:['$']})).dates.some(x=>x.dateId===d));
+assert.ok((await call(guest,'listDiscoverableDates',{city:'Kuala Lumpur',country:'MY',ageRanges:['18-24','35-44'],prestiges:['$','$$']})).dates.some(x=>x.dateId===d));
+assert.ok(!(await call(guest,'listDiscoverableDates',{city:'Kuala Lumpur',country:'MY',ageRanges:['18-24','55+']})).dates.some(x=>x.dateId===d));
 assert.equal((await cover(guest,'get',{dateId:d})).type,'image/jpeg');
 await assert.rejects(cover(null,'get',{dateId:d}),direct?{code:'unauthenticated'}:{status:'UNAUTHENTICATED'});
 await assert.rejects(cover(guest,'update',{dateId:d,photo:null}),direct?{code:'not-found'}:{status:'NOT_FOUND'});
