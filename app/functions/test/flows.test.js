@@ -70,11 +70,11 @@ test('discovery redacts venue and private profile fields, keeps own applied badg
  assert.equal(v.dateId,d);assert.equal(v.placeId,undefined);assert.equal(v.host.displayName,'host');
  const p=await h.discovery.getDiscoveryHostProfile('guest',{dateId:d});
  assert.equal(p.fullName,undefined);assert.equal(p.birthYear,undefined);assert.equal(p.age,36);
- const preview=await h.discovery.getDiscoverableDate('guest',{dateId:d});assert.equal(preview.profile.age,36);assert.equal(preview.profile.birthYear,undefined);assert.equal(preview.host.age,undefined);
+ const preview=await h.discovery.getDiscoverableDate('guest',{dateId:d});assert.equal(preview.profile.age,36);assert.equal(preview.profile.birthYear,undefined);assert.equal(preview.host.age,36);assert.equal(preview.host.birthYear,undefined);assert.equal(v.host.age,36);assert.equal(v.host.birthYear,undefined);assert.equal(v.applicationCount,0);assert.equal((await h.browse('guest',{hostGender:'Man'})).dates.length,1);assert.equal((await h.browse('guest',{hostGender:'Woman'})).dates.length,0);assert.ok(p.hostedDates.some(row=>row.dateId===d&&!row.placeId));
  assert.equal((await h.a.getMyOnboarding('host')).age,36);
  await h.run('applyForDate','guest',d);
  const applicant=await h.dates.getApplicantProfile('host',{dateId:d,guestId:'guest'});assert.equal(applicant.age,36);assert.equal(applicant.birthYear,undefined);assert.equal(applicant.fullName,undefined);
- assert.equal((await h.browse()).dates[0].status,'applied');
+ assert.equal((await h.browse()).dates[0].status,'applied');assert.equal((await h.browse()).dates[0].applicationCount,1);
  await h.run('acceptApplicant','host',d,{guestId:'guest'});
  assert.deepEqual((await h.browse('guest2')).dates,[]);
  await assert.rejects(h.dates.getMyRelatedDate('guest2',{dateId:d}),{code:'not-found'});
@@ -324,7 +324,7 @@ test('verification is user-bound, applies to just the selected photo, and does n
  const state=await h.db.get(verificationPath('host'));
  assert.doesNotMatch(JSON.stringify(state),/aws-session|credentials|selfie|asset/);
  const [card]=(await h.browse()).dates;
- assert.equal(card.host.profileVerified,true);assert.equal(card.host.mainPhotoVerified,false);
+ assert.equal(card.host.profileVerified,true);assert.equal(card.host.mainPhotoVerified,false);assert.equal(card.host.mainPhotoIndex,1);assert.equal(card.host.preferredPhotoVerified,true);
  const preview=await h.discovery.getDiscoverableDate('guest',{dateId});
  assert.deepEqual(preview.profile.photoVerified,[false,true,false]);
  assert.equal(preview.profile.verifiedPhotos,undefined);

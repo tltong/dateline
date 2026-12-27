@@ -1,11 +1,15 @@
 {
-  "mode": "verify",
+  "mode": "release",
   "functions": [
-    "getMyOnboarding",
-    "getMyPaymentStatus",
-    "stripeWebhook",
-    "advanceDateLifecycle",
+    "listDiscoverableDates",
+    "getDiscoverableDate",
+    "getDiscoveryHostProfile",
+    "getMyDate",
+    "getMyRelatedDate",
+    "listMyDates",
+    "listMyInteractions",
+    "listDateMessages",
     "datelineApi"
   ],
-  "request": "Default to verification; a release requires an explicit request on main"
+  "request": "Approved Dateline UI refinement production release: deploy backward-compatible discovery, related dates, conversations and preferred photo metadata before Hosting."
 }

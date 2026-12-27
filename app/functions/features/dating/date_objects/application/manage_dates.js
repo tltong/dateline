@@ -28,7 +28,7 @@ function feature(store,places,media,life,clock,discovery=require('../../date_dis
  async function userDate(u,d,own=false,summary=false){
    const {v,host,p}=await authorized(store,u,d,own);
    const data={...P.visible(v,d,await hostInfo(u,v),p?.status??null),hostUid:v.hostUid, state:v.state,locked:v.locked,
-     cutoff:P.cutoff(v),selectedGuest:host?v.selectedGuest:null,viewerIsHost:host,applicationCount:host?v.applicationCount:undefined};
+     cutoff:P.cutoff(v),selectedGuest:host?v.selectedGuest:null,viewerIsHost:host,applicationCount:Math.max(0,v.applicationCount??0)};
    if(!host&&['confirmed','completed','cancelled'].includes(v.state)&&v.selectedGuest!==u&&p?.status==='applied')data.status='closed';
    if(host){data.comment=v.comment;data.customDateType=v.customDateType;data.areaPlaceId=v.areaPlaceId??'';}
    if(!host&&!data.area)data.city='';
