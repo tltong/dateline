@@ -28,7 +28,7 @@ export function attachPhotoVerification(root,{state,call,onVerified,load=loadCam
     dialog.setAttribute('aria-label','Verify a profile photo');
     dialog.innerHTML='<h2>Verify a photo</h2><div data-verify-choices></div><img class="verify-preview" alt="Selected profile photo" hidden>'+
       '<p data-verify-consent>Verify your photo with a live selfie. This helps others feel more confident that your profile photos genuinely represent you.</p>'+
-      '<details class="verify-privacy"><summary>About this optional check</summary><p>Your live camera capture and selected photo are sent to Amazon Web Services for matching. Dateline keeps the verification result, not the selfie. This is not proof of identity or safety.</p></details>'+
+      '<p class="fine">Your selfie and chosen photo are sent to our verification provider.</p>'+
       '<p role="status" aria-live="polite"></p><div data-camera></div><div class="actions">'+
       '<button type="button" data-start-camera>Open camera</button><button type="button" data-done-verify>Cancel</button></div>';
     root.append(dialog);

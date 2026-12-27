@@ -39,7 +39,8 @@ test('shared video loading appears immediately and private clip conversion yield
 test('verification choices use saved photo thumbnails and short consent text',async()=>{
  const s=await read('features/accounts/photo_verification/verification_ui.js');
  assert.match(s,/verify your photo with a live selfie/i);assert.match(s,/verify-photo-choice/);assert.match(s,/expectedPhotoId:item.id/);
- assert.match(s,/not proof of identity or safety/);
+ assert.match(s,/sent to our verification provider/);assert.doesNotMatch(s,/About this optional check|Amazon Web Services|verify-privacy/);
+ const app=await read('app.js');assert.match(app,/not a full identity or safety check/);
 });
 test('Google sign in keeps its existing action and shows a local official mark',async()=>{
  const s=await read('features/accounts/onboarding/pages/sign-in/sign-in.html');assert.match(s,/data-action="google"><img src="\/assets\/icons\/google-sign-in.png"/);
