@@ -1,4 +1,5 @@
-import {mediaUrl,uploadProfileVideo} from '../../../../utils/video/video-transfer.js';
+import {createMediaLoading} from '../../../../utils/ui/media_player/loading.js';
+import {mediaUrl,mediaUrlAsync,uploadProfileVideo} from '../../../../utils/video/video-transfer.js';
 const editor=()=>import('../../../../utils/video/dist/profile-video-editor.js');
 const api=(call,verb,payload={})=>call('datelineApi',{version:1,operation:'profileVideo.'+verb,payload}).then(r=>r.result);
 
@@ -11,7 +12,7 @@ export function attachProfileVideo(wrapper,call){
  const file=$('[data-video-file]'), start=$('[data-video-start]'), trim=$('[data-video-trim]'), stamp=$('[data-video-stamp]');
  const preview=$('[data-video-preview]'), save=$('[data-video-save]'), remove=$('[data-video-remove]'), status=$('[data-video-status]');
  const target=wrapper.dataset.videoUid?{uid:wrapper.dataset.videoUid}:wrapper.dataset.videoDate?{dateId:wrapper.dataset.videoDate}:{};
- let currentFile, localPreview, posterUrl, clipUrl, posterRevision=0, selectionRevision=0;
+ let currentFile, localPreview, posterUrl, clipUrl, posterRevision=0, selectionRevision=0, clipRevision=0;
  function disposeUrl(url){if(url)URL.revokeObjectURL(url);}
  function clearClip(){clip.pause();clip.removeAttribute('src');clip.load();clip.hidden=true;disposeUrl(clipUrl);clipUrl=null;}
  function clearSelection(){
@@ -30,21 +31,30 @@ export function attachProfileVideo(wrapper,call){
    if(remove)remove.hidden=!result.hasVideo;
   }catch{if(!signal.aborted&&file)status.textContent='Could not load the current video. You can still pick a new one.';}
  }
- play.addEventListener('click',async()=>{
-  if(play.disabled)return;
-  play.disabled=true;
+ const loading=createMediaLoading($('[data-video-loading]'),{retry:()=>void loadClip()});
+ async function loadClip(){
+  const revision=++clipRevision,current=()=>!signal.aborted&&dialog.open&&clipRevision===revision;
+  clearClip();loading.loading();
   try{
    const r=await api(call,'read',{...target,asset:'clip'});
-   if(signal.aborted)return;
+   if(!current())return;
    if(!r.hasVideo)throw Error('Video no longer available.');
-   clearClip();clipUrl=mediaUrl(r,'video/mp4');clip.src=clipUrl;clip.hidden=false;dialog.showModal();
-   clip.play().catch(()=>{status.textContent='Press Play in the video player.';});
-  }catch(e){if(!signal.aborted)status.textContent=e?.code==='functions/not-found'?'Video unavailable.':e.message||'Could not open that video.';}
-  finally{play.disabled=false;}
+   loading.loading('Preparing video…');
+   const url=await mediaUrlAsync(r,'video/mp4',current);
+   if(!url||!current()){disposeUrl(url);return;}
+   clipUrl=url;clip.src=clipUrl;clip.hidden=false;
+   clip.play().catch(()=>{if(current()&&!clip.error)loading.info('Tap Play to start the video.');});
+  }catch(e){if(current())loading.error(e?.code==='functions/not-found'?'Video unavailable.':'Could not load that video.');}
+ }
+ play.addEventListener('click',()=>{
+  if(dialog.open)return;
+  dialog.showModal();void loadClip();
  },{signal});
-
+ clip.addEventListener('playing',()=>{if(dialog.open&&clipUrl)loading.clear();},{signal});
+ clip.addEventListener('waiting',()=>{if(dialog.open&&clipUrl)loading.loading('Buffering video…');},{signal});
+ clip.addEventListener('error',()=>{if(dialog.open&&clipUrl)loading.error('Video could not play.');},{signal});
  dialog.querySelector('[data-video-close]').addEventListener('click',()=>dialog.close(),{signal});
- dialog.addEventListener('close',()=>clearClip(),{signal});
+ dialog.addEventListener('close',()=>{clipRevision++;loading.clear();clearClip();if(play.isConnected)play.focus({preventScroll:true});},{signal});
  if(file){
   file.addEventListener('change',async()=>{
    const candidate=file.files?.[0];clearSelection();
@@ -94,5 +104,5 @@ export function attachProfileVideo(wrapper,call){
   },{signal});
  }
  void updatePlayer();
- return ()=>{controller.abort();if(dialog.open)dialog.close();clearClip();clearSelection();disposeUrl(posterUrl);};
+ return ()=>{clipRevision++;controller.abort();if(dialog.open)dialog.close();clearClip();clearSelection();disposeUrl(posterUrl);};
 }

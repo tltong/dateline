@@ -13,8 +13,8 @@ export function openToLabel(value){
 }
 export function applicationSteps(status,state,viewerIsHost){
  const finished=['cancelled','expired','closed','declined','withdrawn','invite_declined'].includes(status)||['cancelled','expired'].includes(state);
- const stage=finished?-1:state==='completed'||status==='confirmed'||state==='confirmed'&&viewerIsHost?3:status==='accepted'||state==='accepted'&&viewerIsHost?2:status==='applied'||state==='applied'&&viewerIsHost?1:0;
- return '<ol class="application-steps" aria-label="Application progress">'+['Open for application','Application submitted','Host accepted','Date confirmed'].map((name,i)=>'<li class="'+(stage===i?'current':stage>i?'done':'pending')+'"'+(stage===i?' aria-current="step"':'')+'><span class="step-number">'+(stage>i?'✓':i+1)+'</span>'+name+'</li>').join('')+'</ol>';
+ const stage=finished?-1:state==='completed'&&(viewerIsHost||status==='confirmed'||status==='completed')?4:status==='confirmed'||state==='confirmed'&&viewerIsHost?3:status==='accepted'||state==='accepted'&&viewerIsHost?2:status==='applied'||state==='applied'&&viewerIsHost?1:0;
+ return '<ol class="application-steps" aria-label="Application progress">'+['Open for application','Application submitted','Host accepted','Date confirmed','Date concluded'].map((name,i)=>'<li class="'+(stage===i?'current':stage>i?'done':'pending')+'"'+(stage===i?' aria-current="step"':'')+'><span class="step-number">'+(stage>i?'✓':i+1)+'</span>'+name+'</li>').join('')+'</ol>';
 }
 export function attentionInstruction(d){
  return d.viewerIsHost?'Review the new application'+((d.applicationCount??0)>1?'s':'')+' and choose whether to accept.':d.status==='accepted'?'Confirm or decline the host’s acceptance.':'Review the invitation and decide whether to apply.';

@@ -1,3 +1,4 @@
+import {createMediaLoading} from '../media_player/loading.js';
 // Public, application-owned media. No source is attached until a viewer opens it.
 export const promoSource = (width,height) => '/assets/videos/dateline-intro-'+(height>width?'portrait':'landscape')+'.mp4';
 export const promoCaptions = '/assets/videos/dateline-intro-en.vtt';
@@ -7,24 +8,21 @@ export function openPromoVideo(trigger){
  const dialog=document.createElement('dialog');
  dialog.className='promo-video-dialog';
  dialog.setAttribute('aria-label','See how Dateline works');
- dialog.innerHTML='<button type="button" class="promo-video-close" aria-label="Close video" autofocus>×</button><video controls playsinline preload="none" aria-label="Dateline introduction"></video><p class="promo-video-status" role="status" aria-live="polite"></p>';
+ dialog.innerHTML='<button type="button" class="promo-video-close" aria-label="Close video" autofocus>×</button><video controls playsinline preload="none" aria-label="Dateline introduction"></video><div class="promo-video-status" role="status" aria-live="polite" hidden></div>';
  const video=dialog.querySelector('video'),status=dialog.querySelector('.promo-video-status');
  const source=promoSource(window.innerWidth,window.innerHeight);
  const track=document.createElement('track');
  track.kind='captions';track.label='English';track.srclang='en';track.src=promoCaptions;
  video.append(track);
+ const loading=createMediaLoading(status,{retry:()=>load()});
  const load=()=>{
-  status.textContent='Loading video…';
+  loading.loading();
   video.src=source;
-  video.play().catch(()=>{if(dialog.open&&!video.error)status.textContent='Tap Play to start the video.';});
+  video.play().catch(()=>{if(dialog.open&&!video.error)loading.info('Tap Play to start the video.');});
  };
- video.addEventListener('playing',()=>{status.textContent='';});
- video.addEventListener('waiting',()=>{status.textContent='Loading video…';});
- video.addEventListener('error',()=>{
-  if(!dialog.open)return;
-  status.replaceChildren(document.createTextNode('Video could not load. '));
-  const retry=document.createElement('button');retry.type='button';retry.textContent='Retry';retry.onclick=load;status.append(retry);
- });
+ video.addEventListener('playing',()=>loading.clear());
+ video.addEventListener('waiting',()=>{if(dialog.open)loading.loading('Buffering video…');});
+ video.addEventListener('error',()=>{if(dialog.open)loading.error();});
  const dispose=()=>{
   video.pause();video.removeAttribute('src');track.remove();video.load();dialog.remove();
   if(trigger?.isConnected)trigger.focus({preventScroll:true});

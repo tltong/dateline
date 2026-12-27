@@ -1,3 +1,4 @@
+import {confirmAction} from './utils/ui/confirm_dialog/confirm_dialog.js';
 import {icon} from './utils/ui/icons.js';
 import {connectionCall,connectionContext,loadConnectionActions,renderConnections,renderConnectionProfile} from './features/accounts/profile_management/profile_connections_module.js';
 import {prepareProfilePhoto} from './features/accounts/profile_management/components/photo_upload.js';
@@ -229,7 +230,7 @@ async function click(b){
    const r=await call('startTokenPurchase',{packId:b.dataset.pack,requestId:b.dataset.requestId??=rid(),
     ...(ctx.dateId?{dateId:ctx.dateId}:{}),...(ctx.guestId?{guestId:ctx.guestId}:{})});
    const url=safeCheckoutUrl(r.url);
-   if(!r.sandbox||!url)throw new Error('Stripe sandbox checkout is unavailable.');
+   if(!r.sandbox||!url)throw new Error('Test checkout is unavailable.');
    return location.assign(url);
  }
  if(a==='tick'){await call('tickDemoDates');return render();}
@@ -238,14 +239,14 @@ async function click(b){
  if(a==='backToProfiles')return history.back();
  if(a==='toggleFavorite'){
    const node=b.closest('[data-profile-connections]'),favorite=b.getAttribute('aria-pressed')!=='true';
-   if(!favorite&&!window.confirm('Remove this profile from Favorites?'))return;
+   if(!favorite&&!await confirmAction({title:'Remove favorite?',message:'This profile will no longer appear in your Favorites. You can add it again later.',confirmLabel:'Remove favorite'}))return;
    await connectionCall(call,'setFavorite',{...connectionContext(node),favorite});
    if(!favorite&&view==='favoriteProfile')return replace('favorites');
    b.innerHTML=icon(favorite?'saved':'favorite')+(favorite?'Remove favorite':'Add to Favorites');
    b.setAttribute('aria-pressed',String(favorite));return;
  }
  if(a==='unblockContact'){
-   if(!window.confirm('Unblock this contact? This won’t restore cancelled dates or Favorites.'))return;
+   if(!await confirmAction({title:'Unblock contact?',message:'This won’t restore cancelled dates or Favorites.',confirmLabel:'Unblock'}))return;
    await call('unblockUser',{targetUid:b.dataset.id,confirmed:true});return render();
  }
  if(a==='cancelBlock')return document.referrer&&new URL(document.referrer).origin===location.origin?history.back():screen('blockedContacts');
@@ -253,9 +254,9 @@ async function click(b){
    const targetUid=b.dataset.guest;
    const preview=await call('previewBlock',{targetUid});
    const count=preview.dates.length;
-   if(!window.confirm('Block this profile? You won’t be able to contact each other.'+
+   if(!await confirmAction({title:'Block profile?',message:'You won’t be able to contact each other.'+
      (count?' '+count+' upcoming confirmed '+(count===1?'date will':'dates will')+' be cancelled for both of you.':'')+
-     ' They’ll be removed from your Favorites if saved.'))return;
+     ' They’ll be removed from your Favorites if saved.',confirmLabel:'Block profile',danger:true}))return;
    await call('blockUser',{targetUid,confirmed:true});return replace('blockedContacts');
  }
  if(a==='confirmBlock'){await call('blockUser',{targetUid:ctx.targetUid,confirmed:true});return replace('blockedContacts');}
@@ -295,7 +296,7 @@ async function submit(f){
    await saveProfileForm(x,state.complete);await refresh();ctx.editProfile=false;return render();
  }
  if(f.id==='filters'){
-   const {from,to,prestiges,...rest}=x;filter={...rest,prestiges:new FormData(f).getAll('prestiges'),country:state.draft?.country||filter.country,fromDisplay:from,toDisplay:to};
+   const {from,to,prestiges,ageRanges,...rest}=x;filter={...rest,prestiges:new FormData(f).getAll('prestiges'),ageRanges:new FormData(f).getAll('ageRanges'),country:state.draft?.country||filter.country,fromDisplay:from,toDisplay:to};
    if(from&&to&&to<from)throw new Error('Choose an end date on or after the start date.');
    if(from)filter.from=Date.parse(from+'T00:00:00+08:00')-1;
    if(to)filter.to=Date.parse(to+'T23:59:59+08:00');
