@@ -1,8 +1,11 @@
 {
-  "mode": "release",
+  "mode": "verify",
   "functions": [
-    "startPhotoVerification",
-    "finishPhotoVerification"
+    "getMyOnboarding",
+    "getMyPaymentStatus",
+    "stripeWebhook",
+    "advanceDateLifecycle",
+    "datelineApi"
   ],
-  "request": "Approved minimal photo verification consent: persist notice version and time in existing verification record"
+  "request": "Default to verification; a release requires an explicit request on main"
 }

@@ -1,5 +1,6 @@
 const cameraUrl=new URL('../../../utils/camera/dist/liveness-camera.js',import.meta.url);
 const cameraStyle=new URL('../../../utils/camera/dist/liveness-camera.css',import.meta.url);
+export const VERIFICATION_CONSENT_NOTICE='photo-verification-v1';
 const allowed=new Set(['image/jpeg','image/png','image/webp']);
 function loadCamera(){
   if(!document.querySelector('link[data-liveness-style]')){
@@ -28,9 +29,9 @@ export function attachPhotoVerification(root,{state,call,onVerified,load=loadCam
     dialog.setAttribute('aria-label','Verify a profile photo');
     dialog.innerHTML='<h2>Verify a photo</h2><div data-verify-choices></div><img class="verify-preview" alt="Selected profile photo" hidden>'+
       '<p data-verify-consent>Verify your photo with a live selfie. This helps others feel more confident that your profile photos genuinely represent you.</p>'+
-      '<p class="fine">Your selfie and chosen photo are sent to our verification provider.</p>'+
+      '<p class="fine"><a href="/privacy/photo-verification.html" target="_blank" rel="noopener noreferrer">Privacy notice</a></p>'+
       '<p role="status" aria-live="polite"></p><div data-camera></div><div class="actions">'+
-      '<button type="button" data-start-camera>Open camera</button><button type="button" data-done-verify>Cancel</button></div>';
+      '<button type="button" data-start-camera>Agree &amp; open camera</button><button type="button" data-done-verify>Cancel</button></div>';
     root.append(dialog);
     dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
     const status=dialog.querySelector('[role=status]'),cam=dialog.querySelector('[data-camera]'),
@@ -48,7 +49,7 @@ export function attachPhotoVerification(root,{state,call,onVerified,load=loadCam
       return photoLoads.get(item.i);
     }
     async function choose(item){
-      const ticket=++run;chosen=item;start.hidden=false;start.disabled=true;start.textContent='Open camera';
+      const ticket=++run;chosen=item;start.hidden=false;start.disabled=true;start.textContent='Agree & open camera';
       image.removeAttribute('src');image.hidden=true;status.textContent='Loading the selected photo…';
       for(const b of list.querySelectorAll('button'))b.setAttribute('aria-pressed',String(Number(b.dataset.index)===item.i));
       try{
@@ -77,7 +78,7 @@ export function attachPhotoVerification(root,{state,call,onVerified,load=loadCam
       const retry=message=>{
         if(!current())return;
         run++;stopCamera();list.hidden=false;image.hidden=false;
-        start.hidden=false;start.disabled=false;start.textContent='Try again';status.textContent=message;
+        start.hidden=false;start.disabled=false;start.textContent='Agree & try again';status.textContent=message;
       };
       if(!globalThis.isSecureContext||!navigator.mediaDevices?.getUserMedia){
         status.textContent='Camera verification is unavailable in this browser.';return;
@@ -86,7 +87,7 @@ export function attachPhotoVerification(root,{state,call,onVerified,load=loadCam
       try{
         // Load the SDK before creating the short-lived AWS session.
         const sdk=await load();if(!current())return;
-        const session=await call('startPhotoVerification',{photoId:item.id});if(!current())return;
+        const session=await call('startPhotoVerification',{photoId:item.id,consentNoticeVersion:VERIFICATION_CONSENT_NOTICE});if(!current())return;
         start.hidden=true;status.textContent='';
         dispose=sdk.mountLivenessCamera(cam,session,{
           onCancel:close,
