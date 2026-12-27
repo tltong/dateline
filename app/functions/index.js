@@ -121,7 +121,7 @@ exports.provisioningSmoke=onCall({region:'asia-southeast1',maxInstances:1},r=>{
 // Future first-party operations use an explicit signed-in gateway. Existing
 // Firebase callable names and their authorization checks are unchanged.
 const datelineGateway=require('./features/platform/api_gateway/api_gateway_module').gateway(
-  uid=>store.get(accounts.accounts(uid)),{...shareModule.ownerOperations(shareDate),...profileVideo.operations,...connections});
+  uid=>store.get(accounts.accounts(uid)),{...shareModule.ownerOperations(shareDate),...profileVideo.operations,...connections,...require('./features/dating/date_objects/date_objects_module').coverOperations({store,clock,discovery})});
 exports.datelineApi=onCall({region:'asia-southeast1',invoker:'public',maxInstances:4,timeoutSeconds:30},async request=>{
   try{return await datelineGateway(request);}
   catch(e){

@@ -73,7 +73,10 @@ console.log('Profile video: valid MP4 accepted, private playback and block enfor
 const share=(u,operation,payload={})=>call(u,'datelineApi',{version:1,operation:'shareDate.'+operation,payload}).then(r=>r.result);
 const view=(token,operation='details',options={})=>call(null,'getVenueDetails',{shareView:{token,operation,...options}});
 const start=Math.floor((Date.now()+4*3600000)/60000)*60000;
-const d=(await call(host,'createDate',{requestId:crypto.randomUUID(),date:{startsAt:start,localTime:new Date(start+8*3600000).toISOString().slice(0,16),timeZone:'Asia/Kuala_Lumpur',
+const coverSharp=localRequire('sharp');
+const coverPhoto={type:'image/jpeg',data:(await coverSharp({create:{width:80,height:60,channels:3,background:'#852b42'}}).jpeg().withMetadata().toBuffer()).toString('base64')};
+const cover=(u,operation,payload)=>call(u,'datelineApi',{version:1,operation:'dateCover.'+operation,payload}).then(r=>r.result);
+const d=(await call(host,'createDate',{requestId:crypto.randomUUID(),coverPhoto,date:{startsAt:start,localTime:new Date(start+8*3600000).toISOString().slice(0,16),timeZone:'Asia/Kuala_Lumpur',
  placeId:'demo-kuala-lumpur-cafe',country:'MY',city:'Kuala Lumpur',area:'Bukit Bintang',locationNote:'Use the side entrance.',dateType:'Meal',whoPays:'Split',openTo:'Both',prestige:'$'}})).dateId;
 if(!direct){
  const c=(u,operation,payload={})=>call(u,'datelineApi',{version:1,operation:'profileConnections.'+operation,payload}).then(r=>r.result);
@@ -92,7 +95,12 @@ if(!direct){
  console.log('Favorites and Blocking: private save, photo, removal on block and unblock verified.');
 }
 const visible=(await call(guest,'listDiscoverableDates',{city:'Kuala Lumpur',country:'MY'})).dates.find(x=>x.dateId===d);
-assert.ok(visible);assert.equal(visible.placeId,undefined);
+assert.ok(visible);assert.equal(visible.placeId,undefined);assert.equal(visible.hasCoverPhoto,true);assert.equal(visible.data,undefined);
+assert.ok((await call(guest,'listDiscoverableDates',{city:'Kuala Lumpur',country:'MY',ageRange:'35-44',prestiges:['$','$$']})).dates.some(x=>x.dateId===d));
+assert.ok(!(await call(guest,'listDiscoverableDates',{city:'Kuala Lumpur',country:'MY',ageRange:'18-24',prestiges:['$']})).dates.some(x=>x.dateId===d));
+assert.equal((await cover(guest,'get',{dateId:d})).type,'image/jpeg');
+await assert.rejects(cover(null,'get',{dateId:d}),direct?{code:'unauthenticated'}:{status:'UNAUTHENTICATED'});
+await assert.rejects(cover(guest,'update',{dateId:d,photo:null}),direct?{code:'not-found'}:{status:'NOT_FOUND'});
 const directListing=await call(guest,'getDiscoverableDate',{dateId:d});
 assert.equal(directListing.placeId,undefined);assert.equal(directListing.profile.displayName,'Host');
 await call(guest,'applyForDate',{dateId:d,requestId:crypto.randomUUID(),message:'Hello'});
@@ -101,6 +109,13 @@ await call(host,'acceptApplicant',acceptance);await call(host,'acceptApplicant',
 assert.equal((await call(guest,'getMyRelatedDate',{dateId:d})).venue,undefined);
 await call(guest,'confirmDate',{dateId:d,requestId:crypto.randomUUID()});
 assert.equal((await call(guest,'getMyRelatedDate',{dateId:d})).locationNote,'Use the side entrance.');
+assert.equal((await call(host,'getMyDate',{dateId:d})).photoEditable,true);
+await cover(host,'update',{dateId:d,photo:null});
+await assert.rejects(cover(guest,'get',{dateId:d}),direct?{code:'not-found'}:{status:'NOT_FOUND'});
+assert.equal((await call(host,'getMyDate',{dateId:d})).hasCoverPhoto,false);
+await cover(host,'update',{dateId:d,photo:coverPhoto});
+assert.equal((await cover(guest,'get',{dateId:d})).type,'image/jpeg');
+console.log('Date cover smoke: create, eligible read, age/price filters, guest write denial, confirmed-date photo removal and replacement passed.');
 assert.ok((await call(guest,'getMyRelatedDate',{dateId:d})).venue);
 assert.equal((await call(host,'getMyTokenWallet')).balance,19);
 assert.equal((await share(host,'status',{dateId:d})).hasLink,false);
