@@ -476,8 +476,6 @@ html[data-screen="login"] main{max-width:none;min-height:100dvh;padding:0;displa
 .verify-dialog .verify-photo-choice{display:grid;place-items:center;width:clamp(72px,22vw,120px);height:clamp(72px,22vw,120px);padding:4px;border-radius:12px;background:var(--wash);margin:0;overflow:hidden;font-size:.75rem}
 .verify-dialog .verify-photo-choice img{width:100%;height:100%;object-fit:cover;border-radius:8px;min-width:0;min-height:0}
 .verify-dialog .verify-photo-choice[aria-pressed=true]{outline:3px solid var(--brand);outline-offset:2px}
-.verify-privacy{font-size:.8rem;color:var(--muted);margin:.5rem 0}
-.verify-privacy summary{cursor:pointer}
 .media-loading-panel:not([hidden]){position:absolute;z-index:1;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;gap:.6rem;text-align:center;margin:0;background:#11080be6;color:white;padding:.9rem 1.1rem;border-radius:.7rem;width:min(78vw,18rem);pointer-events:none}
 .media-loading-panel progress{display:block;width:100%;height:.55rem;accent-color:#ffdaa0}
 .media-loading-panel button{pointer-events:auto;justify-self:center;background:white;color:#500620;min-height:44px}
