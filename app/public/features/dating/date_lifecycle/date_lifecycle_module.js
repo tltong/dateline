@@ -1,5 +1,5 @@
 import {chatView,participantRow} from '../../chat/chat_module.js';
-import {dateDisplayState,dateLabel,needsDateAction} from '../date_objects/date_objects_module.js';
+import {dateDisplayState,dateLabel,needsDateAction,applicationSteps,dateTypeLabel,openToLabel} from '../date_objects/date_objects_module.js';
 import {connectionCall,connectionActions} from '../../accounts/profile_management/profile_connections_module.js';
 import {profileVideoMarkup} from '../../accounts/profile_management/components/profile_video_markup.js';
 import {profileGallery,profileRows,profileBadge} from '../../accounts/profile_management/components/photos.js';
@@ -14,11 +14,7 @@ export async function renderInteractions({view,ctx,state,user,filter,call,curren
  return html;
 }
 
-export function applicationSteps(status,state,viewerIsHost){
- const finished=['cancelled','expired','closed','declined','withdrawn','invite_declined'].includes(status)||['cancelled','expired'].includes(state);
- const stage=finished?-1:state==='completed'||status==='confirmed'||state==='confirmed'&&viewerIsHost?3:status==='accepted'||state==='accepted'&&viewerIsHost?2:status==='applied'||state==='applied'&&viewerIsHost?1:0;
- return '<ol class="application-steps" aria-label="Application progress">'+['Open for application','Application submitted','Host accepted','Date confirmed'].map((name,i)=>'<li class="'+(stage===i?'current':stage>i?'done':'')+'"'+(stage===i?' aria-current="step"':'')+'><span class="step-number">'+(stage>i?'✓':i+1)+'</span>'+name+'</li>').join('')+'</ol>';
-}
+export {applicationSteps};
 const open=d=>['active','applied'].includes(d.state)&&Date.now()<d.cutoff;
 const eligibleGender=(gender,openTo)=>openTo==='Both'||openTo==='Men'&&gender==='Man'||openTo==='Women'&&gender==='Woman';
 async function favoritesForDate(call,d,existing){
@@ -42,7 +38,7 @@ export async function renderDateDetails({ctx,state,user={uid:''},call,current,ui
  const own={uid:me,displayName:state?.draft?.displayName||'You',photo:!!state?.draft?.photos?.length,available:true};
  const fallback=[host?own:{uid:d.hostUid,displayName:d.host?.displayName||'Host',photo:!!d.host?.photo,available:true},host?(applicant?{uid:applicant.guestId,displayName:applicant.displayName,photo:applicant.photo,available:applicant.profileAvailable}:null):own].filter(Boolean);
  const persons=thread?.people??fallback;
- let html='<h1>'+title+'</h1><div class="unified-date"><section class="panel date-summary"><h2>Date and time</h2><p>'+E(fmt(d.startsAt,d.timeZone))+'</p><p>'+tag(dateLabel(dateDisplayState(d)))+tag(Number.isInteger(d.applicationCount)?d.applicationCount+' applicant'+(d.applicationCount===1?'':'s'):'')+(needsDateAction(d)?'<span class="attention-badge">Action Required'+(host?' · Someone has applied to your date':'')+'</span>':'')+'</p>'+
+ let html='<h1>'+title+'</h1><div class="unified-date"><section class="panel date-summary"><h2>Date and time</h2>'+dateTypeLabel(d,E)+'<p>'+E(fmt(d.startsAt,d.timeZone))+'</p><p>'+tag(dateLabel(dateDisplayState(d)))+openToLabel(d.openTo)+tag(Number.isInteger(d.applicationCount)?d.applicationCount+' applicant'+(d.applicationCount===1?'':'s'):'')+(needsDateAction(d)?'<span class="attention-badge">Action Required'+(host?' · Someone has applied to your date':'')+'</span>':'')+'</p>'+
  (d.venue?'<p>'+E(d.venue.venue||'')+' '+E(d.venue.address||'')+'</p>':'')+
  (d.locationNote?'<p class="date-location-note"><strong>Location note:</strong> '+E(d.locationNote)+'</p>':'')+(d.comment?'<p>'+E(d.comment)+'</p>':'')+(d.state==='confirmed'&&(host||d.status==='confirmed')?'<p class="confirmed-banner">Congratulations! Your date is confirmed.</p>':'')+applicationSteps(host?d.state:d.status,d.state,host)+(!host&&d.status==='accepted'?'<p>The exact venue appears after you confirm.</p><p>Confirm by '+E(fmt(d.cutoff,d.timeZone))+'.</p>':'')+'</section>'+
  '<section class="panel"><h2>Participants</h2>'+persons.map(p=>participantRow(p,context)).join('')+(!guestId?'<p class="fine">Waiting for an applicant.</p>':'')+'</section>';

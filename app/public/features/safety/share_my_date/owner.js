@@ -1,5 +1,6 @@
 import {currentPosition} from '../../../utils/location/geolocation.js';
 import {preparePhoto} from '../../../utils/photo/prepare_photo.js';
+import {dateTypeLabel} from '../../dating/date_objects/date_objects_module.js';
 import {pageHref} from '../../../utils/navigation/routes.mjs';
 export function shareOperation(call,operation,payload={}){
  return call('datelineApi',{version:1,operation:'shareDate.'+operation,payload}).then(r=>r.result);
@@ -59,7 +60,7 @@ export async function renderActiveCard(a,{call,current,ui}){
  const person=a.participant;
  const portrait=person?.photo?'<img class="chat-avatar-image" alt="" data-date-photo="'+E(a.dateId)+'" data-index="'+E(person.mainPhotoIndex??0)+'"'+(a.viewerIsHost?' data-guest="'+E(a.guestId)+'"':'')+'>':'';
  return '<section class="panel active-date-card" aria-label="Active Date"><h2>Active Date</h2><div class="active-date-person">'+
- (portrait?'<span class="chat-avatar">'+portrait+'</span>':'')+'<div><strong>'+E(person?.displayName||'Participant')+'</strong><p>'+E(a.dateType)+' · '+E(fmt(a.startsAt,a.timeZone))+'</p></div></div>'+
+ (portrait?'<span class="chat-avatar">'+portrait+'</span>':'')+'<div><strong>'+E(person?.displayName||'Participant')+'</strong><p>'+dateTypeLabel(a,E)+' · '+E(fmt(a.startsAt,a.timeZone))+'</p></div></div>'+
  '<p>'+E(where)+'</p>'+ (a.lastCheckIn?'<p class="fine">Last check-in: '+E(fmt(a.lastCheckIn.at,a.timeZone))+(a.lastCheckIn.locationShared?' · GPS shared':' · Location not shared')+'</p>':'<p class="fine">No check-ins yet.</p>')+
  checkInControls(ui,a)+
  (a.items?.length?'<details class="safety-history"><summary>Check-in history</summary><ol data-checkin-history>'+historyItems(ui,a.items,a.timeZone)+'</ol>'+
@@ -75,7 +76,7 @@ export async function renderSafetyDashboard({ctx,state,call,current,ui}){
  if(!current())return '';
  if(!ctx.before)html+=d.active?await renderActiveCard(d.active,{call,current,ui}):'<section class="panel"><h2>Active Date</h2><p>No date in progress.</p></section>';
  html+='<section class="panel"><h2>Past Dates</h2>'+
- (d.past.map(item=>'<article class="card"><h3>'+E(item.dateType)+'</h3><p>'+E(fmt(item.startsAt,item.timeZone))+
+ (d.past.map(item=>'<article class="card"><h3>'+dateTypeLabel(item,E)+'</h3><p>'+E(fmt(item.startsAt,item.timeZone))+
  ' · '+E(item.area||item.city)+'</p><div class="actions">'+btn('dateDetail','Open date details',idAttr(E,item.dateId))+linkButtons(ui,item)+'</div></article>').join('')||
   '<p>No past dates to show.</p>')+
  (d.next?'<a href="'+E(pageHref('safetyDashboard',{before:d.next}))+'">Older dates</a>':'')+

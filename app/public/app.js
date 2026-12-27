@@ -4,7 +4,7 @@ import {prepareProfilePhoto} from './features/accounts/profile_management/compon
 import {attachPhotoVerification} from './features/accounts/photo_verification/verification_ui.js';
 import {attachProfilePhotos,collectProfilePhotos,profileBadge} from './features/accounts/profile_management/components/photos.js';
 import {renderProfile,renderDeletion,handleProfileLocation} from './features/accounts/profile_management/profile_management_module.js';
-import {renderNewDate,renderEditDate,renderMyDates} from './features/dating/date_objects/date_objects_module.js';
+import {renderNewDate,renderEditDate,renderMyDates,dateTypeLabel,openToLabel} from './features/dating/date_objects/date_objects_module.js';
 import {attachVenuePicker,handleVenuePick} from './features/dating/date_objects/components/venue_picker.js';
 import {renderDiscovery,renderDatePreview} from './features/dating/date_discovery/date_discovery_module.js';
 import {renderInteractions,renderDateDetails,renderGuestProfile} from './features/dating/date_lifecycle/date_lifecycle_module.js';
@@ -47,12 +47,15 @@ const tag=t=>t?'<span class="tag">'+E(t)+'</span>':'';
 const card=(d,action)=>{
  const profileUrl=action==='datePreview'?E(pageHref('hostProfile',{dateId:d.dateId})):null;
  const portrait=d.host?.photo?thumb(d.dateId,d.host.mainPhotoIndex??0):'';
- const picture=portrait?(profileUrl?'<a class="discovery-avatar" href="'+profileUrl+'" aria-label="View profile of '+E(d.host.displayName)+'">'+portrait+'</a>':portrait):'<span class="discovery-avatar avatar-placeholder">'+icon('person')+'</span>';
- const name=profileUrl?'<a href="'+profileUrl+'">'+E(d.host?.displayName||'View host profile')+(Number.isInteger(d.host?.age)?', '+E(d.host.age):'')+'</a>':E(d.host?.displayName||'');
- return '<article class="card discovery-card"><h3>'+E(d.customDateType||d.dateType)+'</h3><div class="discovery-card-top">'+picture+'<div class="discovery-host"><span class="fine">Hosted by</span><div>'+name+' '+profileBadge(d.host?.profileVerified)+'</div></div></div>'+
-  '<p class="date-meta">'+icon('calendar')+E(fmt(d.startsAt,d.timeZone))+'</p>'+
-  (d.area?'<p class="date-meta approximate-area" title="Approximate area; exact venue is shared only after confirmation">'+icon('pin')+'Near '+E(d.area)+(d.city?', '+E(d.city):'')+'</p>':'')+
-  '<div class="date-tags">'+tag(d.whoPays)+tag(d.prestige)+tag(d.openTo?'Open to '+d.openTo:'')+tag(d.status||d.state)+tag(Number.isInteger(d.applicationCount)?d.applicationCount+' applicant'+(d.applicationCount===1?'':'s'):'')+((d.host?.preferredPhotoVerified??d.host?.mainPhotoVerified)?tag('Photo verified'):'')+'</div>'+(d.comment?'<p class="date-comment">'+E(d.comment)+'</p>':'')+btn(action,'Open date','class="card-open" data-id="'+E(d.dateId)+'"')+'</article>';
+ const picture='<span class="discovery-avatar '+(!portrait?'avatar-placeholder':'')+'">'+icon('person')+portrait+'</span>';
+ const displayName=E(d.host?.displayName||'Host')+(Number.isInteger(d.host?.age)?', '+E(d.host.age):'');
+ const name=d.viewerIsHost?'You’re hosting':profileUrl?'<a href="'+profileUrl+'">'+displayName+'</a>':displayName;
+ const nameLabel=d.viewerIsHost?'':'Hosted by ';
+ const day=Number.isFinite(d.startsAt)?new Intl.DateTimeFormat('en-GB',{timeZone:d.timeZone||'Asia/Kuala_Lumpur',day:'numeric',month:'short'}).format(d.startsAt):'';
+ return '<article class="card discovery-card"><h3 class="discovery-type">'+dateTypeLabel(d,E)+'</h3><div class="discovery-card-top">'+picture+'<span class="date-day-chip">'+E(day)+'</span><div class="discovery-host"><span class="fine">'+nameLabel+'</span><div>'+name+' '+profileBadge(d.host?.profileVerified)+'</div>'+
+ (d.area?'<p class="date-meta approximate-area" title="Approximate area; exact venue is shared only after confirmation">'+icon('pin')+'Near '+E(d.area)+(d.city?', '+E(d.city):'')+'</p>':'')+'</div></div>'+
+ '<div class="discovery-card-info"><p class="date-meta">'+icon('calendar')+E(fmt(d.startsAt,d.timeZone))+'</p>'+
+ '<div class="date-tags">'+tag(d.whoPays)+tag(d.prestige)+openToLabel(d.openTo)+tag(d.status||d.state)+tag(Number.isInteger(d.applicationCount)?d.applicationCount+' applicant'+(d.applicationCount===1?'':'s'):'')+((d.host?.preferredPhotoVerified??d.host?.mainPhotoVerified)?tag('Photo verified'):'')+'</div>'+(d.comment?'<p class="date-comment">'+E(d.comment)+'</p>':'')+btn(action,'View date','class="card-open primary" data-id="'+E(d.dateId)+'"')+'</div></article>';
 };
 function setNav(){
  if(!user){nav.replaceChildren();return;}
@@ -120,7 +123,7 @@ async function render(){
   try{sessionStorage.removeItem('dateline:discovery');}catch{}
   if(view!=='login'){rememberDestination();replace('login');return;}
   const login=document.querySelector('#sign-in-form');
-  if(login){root.replaceChildren(login.content.cloneNode(true));const auth=root.querySelector('#auth');auth?.addEventListener('change',e=>{if(e.target.name!=='mode')return;const registering=e.target.value==='register';auth.querySelector('.auth-heading').textContent=registering?'Create your account':'Welcome back';auth.querySelector('.auth-intro').textContent=registering?'Start with your email and a password.':'Enter your details to continue.';auth.elements.password.autocomplete=registering?'new-password':'current-password';});}
+  if(login){root.replaceChildren(login.content.cloneNode(true));const auth=root.querySelector('#auth');auth?.addEventListener('change',e=>{if(e.target.name!=='mode')return;const registering=e.target.value==='register';auth.querySelector('.auth-heading').textContent=registering?'Create your account':'Welcome back';auth.querySelector('.auth-intro').textContent=registering?'Start with your email and a password.':'Enter your details to continue.';auth.elements.password.autocomplete=registering?'new-password':'current-password';auth.querySelector('[type=submit]').textContent=registering?'Create account':'Sign in';});}
   return;
  }
  if(!state?.eligible&&!['profile','deleteConfirm'].includes(view)){replace('profile');return;}
@@ -137,6 +140,14 @@ async function render(){
   const html=await renderer({view,ctx,state,user,filter,call,current,useEmulators,ui});
   if(!current())return;
   show(html);
+  if(view==='mine'){
+   const dialog=root.querySelector('.attention-dialog');
+   if(dialog){
+    const key='dateline:attention:'+renderUser.uid,signature=dialog.dataset.attentionKey;
+    let seen=false;try{seen=sessionStorage.getItem(key)===signature;}catch{}
+    if(!seen){dialog.showModal();try{sessionStorage.setItem(key,signature);}catch{}}
+   }
+  }
   if(view==='mine'&&Number.isFinite(ctx.nextCheckInAt))activeDateTimer=setTimeout(()=>{if(current()&&!root.querySelector('[data-safety-photo]')?.files?.length)void render();},Math.min(2147483647,Math.max(0,ctx.nextCheckInAt-Date.now()+200)));
   if(['dateDetail','chat'].includes(view))call('listMyNotifications').then(async rows=>{const matched=rows.filter(r=>!r.data.readAt&&r.data.dateId===ctx.dateId&&(!ctx.date?.viewerIsHost||!r.data.guestId||r.data.guestId===ctx.guestId));await Promise.all(matched.map(row=>call('markNotificationRead',{notificationId:row.id})));if(current()&&matched.length)setNav();}).catch(()=>{});
   if(view==='discover'){root.querySelector('[name=city]')?.addEventListener('change',e=>e.target.form.requestSubmit());if(matchMedia('(min-width: 901px)').matches)root.querySelector('.optional-filters')?.setAttribute('open','');}
@@ -251,10 +262,11 @@ async function click(b){
  if(a==='deletePreview')return screen('deleteConfirm');
  if(a==='confirmDelete'){await call('deleteMyAccount',{confirmed:true});signedOut=true;return client.out();}
  if(a==='moderate'){await call('moderateReport',{reportId:b.dataset.id,action:b.dataset.kind});return render();}
- if(a==='reportDate'||a==='reportProfile'){
+ if(a==='reportProfile'){
     const reason=prompt('Why are you reporting this?');
-    if(reason?.trim()){await call('reportAbuse',{kind:a==='reportDate'?'date':'profile',dateId:ctx.date.dateId,guestId:ctx.guestId,reason:reason.slice(0,80),requestId:rid()});status.textContent='Report submitted privately.';}return;
+    if(reason?.trim()){await call('reportAbuse',{kind:'profile',dateId:ctx.date.dateId,guestId:ctx.guestId,reason:reason.slice(0,80),requestId:rid()});status.textContent='Report submitted privately.';}return;
  }
+ if(a==='quickDateType'){filter.dateType=T.includes(b.dataset.type)?b.dataset.type:'';return screen('discover',{filters:filter});}
  if(a==='more'){
    const r=await call('listDiscoverableDates',{...filter,after:ctx.cursor});ctx.cursor=r.next;ctx.pageCount=(ctx.pageCount??1)+1;ctx.matching.push(...r.dates);
    const results=root.querySelector('#results');if(r.dates.length){results.querySelector('.empty')?.remove();results.insertAdjacentHTML('beforeend',r.dates.map(d=>card(d,'datePreview')).join(''));}
@@ -315,6 +327,9 @@ async function submit(f){
 }
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b||rendering)return;
+ if(b.dataset.action==='explainVerification'){
+  const dialog=document.createElement('dialog');dialog.className='verification-explanation';dialog.setAttribute('aria-label','Profile verified');dialog.innerHTML='<h2>Profile verified</h2><p>At least one profile photo has matched a live selfie. This is not a full identity or safety check. Demo profiles may display simulated verification.</p><form method="dialog"><button class="primary">Got it</button></form>';document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();return;
+ }
  if(!b.dataset.action&&!b.dataset.photoMessage&&!b.dataset.reportMessage)return;
  if(['locateProfile','useProfileLocation'].includes(b.dataset.action))return handleProfileLocation(b,call);
  try{
@@ -326,6 +341,7 @@ document.addEventListener('click',async e=>{
  }catch(err){status.textContent=err.message;}finally{rendering=false;b.disabled=false;}
 });
 root.addEventListener('submit',async e=>{
+ if(e.target.method==='dialog')return;
  e.preventDefault();if(rendering)return;const f=e.target;const b=f.querySelector('button[type=submit]');
  try{rendering=true;if(b)b.disabled=true;await submit(f);}catch(err){status.textContent=err.message;}finally{rendering=false;if(b)b.disabled=false;}
 });
