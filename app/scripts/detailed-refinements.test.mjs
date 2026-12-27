@@ -21,7 +21,7 @@ test('date preview leads with date, age and applicant count, no self-reported pr
  const data={dateId:'date1',dateType:'Meal',openTo:'Women',applicationCount:2,area:'Bangsar',city:'KL',profile:{displayName:'Host',age:31,photos:[0,1],photoVerified:[false,true],occupation:'Hidden job'},venue:'Private venue'};
  const html=await renderDatePreview({ctx:{dateId:'date1'},state:{complete:true},call:async()=>data,current:()=>true,ui});
  assert.ok(html.indexOf('Date details')<html.indexOf('Hosted by'));
- assert.match(html,/Open to Women/);assert.match(html,/2 applicants/);assert.match(html,/Host, 31/);
+ assert.match(html,/Open to women/);assert.match(html,/2 applicants/);assert.match(html,/Host, 31/);
  assert.doesNotMatch(html,/Hidden job|Private venue/);
 });
 test('host gender selection survives navigation independently of Open To',()=>{
@@ -32,4 +32,10 @@ test('host gender selection survives navigation independently of Open To',()=>{
 test('token ledger shows dated purchase and consumption without suggesting live checkout',async()=>{
  const html=await renderWallet({ctx:{},call:async n=>n==='getMyTokenWallet'?{balance:7,testCheckout:false}:n==='listMyTokenTransactions'?[{data:{reason:'stripe_purchase',amount:8,at:Date.UTC(2027,0,1)}},{data:{reason:'date_accept',amount:-1,at:Date.UTC(2027,0,2)}}]:[],ui});
  assert.match(html,/Token purchase/);assert.match(html,/Accepted applicant/);assert.match(html,/2027/);assert.doesNotMatch(html,/buyTestTokens/);
+});
+
+test('new date preview shows first arrow stage and hides listing report',async()=>{
+ const data={dateId:'date1',dateType:'Meal',state:'active',openTo:'Both',area:'KL',city:'KL',profile:{displayName:'Host',photos:[],photoVerified:[]}};
+ const html=await renderDatePreview({ctx:{dateId:'date1'},state:{complete:true},call:async()=>data,current:()=>true,ui});
+ assert.match(html,/Date type:/);assert.match(html,/Open to men and women/);assert.match(html,/aria-current="step"><span class="step-number">1/);assert.equal((html.match(/class="pending"/g)||[]).length,3);assert.doesNotMatch(html,/Report listing|data-action="reportDate"/);
 });

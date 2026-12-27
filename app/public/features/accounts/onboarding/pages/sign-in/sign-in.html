@@ -6,8 +6,8 @@
   <title>Sign in · Dateline</title>
   <link rel="stylesheet" href="/assets/css/dateline-theme.css">
   <link rel="stylesheet" href="/utils/ui/styles.css">
-  <link rel="icon" href="/assets/images/asset-app-icon.webp">
-  <link rel="apple-touch-icon" href="/assets/images/asset-app-icon.webp">
+  <link rel="icon" href="/assets/brand/app/favicon.ico">
+  <link rel="apple-touch-icon" href="/assets/brand/app/app-icon-180.png">
 </head>
 <body>
   <header><a class="brand" href="/"><img class="wordmark" src="/assets/brand/dateline-wordmark.svg" alt="Dateline"></a><nav id="nav" aria-label="Main navigation"></nav></header>
@@ -19,7 +19,7 @@
   <template id="sign-in-form">
     <div class="sign-in-layout">
       <section class="sign-in-hero" aria-label="Dateline introduction">
-        <div class="hero-copy"><span class="brand hero-brand">Dateline</span><h2>Real dates.<br>Real times.<br>Real places.</h2><p>Find a genuine connection, one date at a time.</p></div>
+        <div class="hero-copy"><img class="hero-brand" src="/assets/brand/dateline-reverse.svg" alt="Dateline"><h2>Real dates.<br>Real times. <em>Real places.</em></h2></div>
       </section>
       <section class="sign-in-card" aria-label="Dateline account">
         <img class="login-wordmark" src="/assets/brand/dateline-wordmark.svg" alt="Dateline">
@@ -29,7 +29,7 @@
           <p class="fine auth-intro">Enter your details to continue.</p>
           <label>Email address<input type="email" name="email" autocomplete="email" required placeholder="name@example.com"></label>
           <label>Password<span class="password-field"><input type="password" name="password" autocomplete="current-password" required><button type="button" data-action="togglePassword" aria-label="Show password" aria-pressed="false">Show</button></span></label><p id="auth-error" class="auth-error" role="alert" hidden></p>
-          <div class="actions"><button type="submit">Continue</button></div>
+          <div class="actions"><button type="submit">Sign in →</button></div>
         </form>
         <div class="auth-divider"><span>or</span></div>
         <button type="button" class="google-sign-in" data-action="google">Continue with Google</button>

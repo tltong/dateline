@@ -1,46 +1,43 @@
-/* Dateline Design System — Tokens & Base Components
- * Evolving the InstaDate2 blush/plum palette (#fbf5f8 / #71335a)
- * Pair with Playfair Display / Lora (serif headings) + Inter (UI body)
- */
+/* Dateline Garnet & Champagne — supplied design kit tokens. */
 
 :root {
   /* Brand & Surfaces */
-  --dl-bg: #FCF7F9;
+  --dl-bg: #FCF9F5;
   --dl-surface: #FFFFFF;
-  --dl-surface-tint: #F6ECF1;
-  --dl-plum: #6E2C54;
-  --dl-plum-hover: #572142;
-  --dl-plum-deep: #4B1D39;
-  --dl-champagne: #C99A7E;
+  --dl-surface-tint: #F6E9E8;
+  --dl-plum: #830F30;
+  --dl-plum-hover: #6B0524;
+  --dl-plum-deep: #500620;
+  --dl-champagne: #FFDAA0;
 
   /* Typography */
-  --dl-text: #1F1829;
-  --dl-text-muted: #655C71;
-  --dl-border: #E8DCE5;
+  --dl-text: #2B1820;
+  --dl-text-muted: #735F64;
+  --dl-border: #EADFD9;
 
   /* Semantic Badges */
-  --dl-pill-bg: #F0E4EE;
-  --dl-pill-text: #4F2A45;
+  --dl-pill-bg: #F6E9E8;
+  --dl-pill-text: #830F30;
   --dl-success-bg: #E7F4ED;
-  --dl-success-text: #1F6B45;
-  --dl-warning-bg: #FDF3E1;
-  --dl-warning-text: #8C5B12;
+  --dl-success-text: #256046;
+  --dl-warning-bg: #FCF0DE;
+  --dl-warning-text: #8B5427;
   --dl-danger: #B43E4E;
 
   /* Fonts */
   --dl-font-display: "Playfair Display", Georgia, serif;
-  --dl-font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --dl-font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
 
   /* Shape & Elevation */
   --dl-radius-sm: 8px;
-  --dl-radius-md: 12px;
-  --dl-radius-lg: 16px;
+  --dl-radius-md: 14px;
+  --dl-radius-lg: 23px;
   --dl-radius-pill: 999px;
-  --dl-shadow-card: 0 4px 16px rgba(110, 44, 84, 0.06);
+  --dl-shadow-card: 0 9px 24px #5016290c, 0 1px 3px #50162908;
   --dl-shadow-nav: 0 1px 0 var(--dl-border);
 
   /* Layout */
-  --dl-max-width: 1120px;
+  --dl-max-width: 1250px;
 }
 
 body {
@@ -144,3 +141,6 @@ body {
 /* Locally hosted Latin subsets; other scripts fall back to system fonts. */
 @font-face{font-family:Inter;src:url('/assets/fonts/inter-latin.woff2') format('woff2');font-style:normal;font-weight:100 900;font-display:swap}
 @font-face{font-family:'Playfair Display';src:url('/assets/fonts/playfair-display-latin.woff2') format('woff2');font-style:normal;font-weight:400 900;font-display:swap}
+
+@font-face{font-family:"DM Sans";src:url("/assets/fonts/dm-sans-400Regular.woff") format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"DM Sans";src:url("/assets/fonts/dm-sans-700Bold.woff") format("woff");font-weight:600 900;font-display:swap}

@@ -1,3 +1,4 @@
+import {dateTypeLabel,openToLabel,applicationSteps} from '../date_objects/date_objects_module.js';
 import {icon} from '../../../utils/ui/icons.js';
 import {profileVideoMarkup} from '../../accounts/profile_management/components/profile_video_markup.js';
 import {pageHref} from '../../../utils/navigation/routes.mjs';
@@ -21,10 +22,12 @@ export async function renderDiscovery({view,ctx,state,user,filter,call,current,u
      r.dates.push(...page.dates);r.next=page.next;ctx.pageCount++;
    }
    ctx.cursor=r.next;ctx.matching=r.dates;
-   html='<h1>Discovery</h1><div class="discovery-filterbar"><p class="fine discovery-country">'+icon('pin')+E(({MY:'Malaysia',SG:'Singapore'})[filter.country]??filter.country)+'</p>'+form('filters',
-     select('city','City',[...cities].sort((a,b)=>a.localeCompare(b)),filter.city,true)+
+   const quickTypes=[['','All dates',''],['Meal','Meal','meal'],['Drinks','Drinks','drinks'],['Active','Active','active'],['Movie / Show','Movie / Show','movie'],['Other','Other','other']];
+   const quick=cities.size?'<div class="quick-date-types" aria-label="Date type filter">'+quickTypes.map(([value,label,symbol])=>'<button type="button" data-action="quickDateType" data-type="'+E(value)+'" aria-pressed="'+((filter.dateType||'')===value)+'">'+icon(symbol)+E(label)+'</button>').join('')+'</div>':'';
+   html='<h1>Discovery</h1>'+quick+'<div class="discovery-filterbar"><p class="fine discovery-country">'+icon('pin')+E(({MY:'Malaysia',SG:'Singapore'})[filter.country]??filter.country)+'</p>'+form('filters',
+     (cities.size?select('city','City',[...cities].sort((a,b)=>a.localeCompare(b)),filter.city,true):'<label>City<select name="city" disabled><option>Currently no dates available</option></select></label>')+
      '<details class="optional-filters"'+(['fromDisplay','toDisplay','dateType','whoPays','prestige','hostGender'].some(k=>filter[k])?' open':'')+'><summary>Filters</summary>'+fields('<details class="date-range"><summary>'+E(filter.fromDisplay||filter.toDisplay?[filter.fromDisplay||'Any start',filter.toDisplay||'Any end'].join(' – '):'Select date range')+'</summary><div class="range-fields">'+inpt('from','Start date',filter.fromDisplay||'','type="date"')+inpt('to','End date',filter.toDisplay||'','type="date"')+'</div></details>'+select('dateType','Date Type',T,filter.dateType)+select('whoPays','Who Pays',PAY,filter.whoPays)+select('prestige','Prestige',PRE,filter.prestige)+'<label>Host gender<select name="hostGender"><option value="">Any</option><option value="Man"'+(filter.hostGender==='Man'?' selected':'')+'>Male</option><option value="Woman"'+(filter.hostGender==='Woman'?' selected':'')+'>Female</option></select></label>')+'</details>',
-     'Apply filters')+'</div><div id="results" class="grid discovery-grid">'+(filter.city?rowDates(r.dates,'datePreview'):'<p class="empty">'+(cities.size?'Choose a city to find dates.':'No compatible dates are available right now.')+'</p>')+'</div><div id="more">'+(r.next?btn('more','More dates'):'')+'</div>';
+     'Apply filters')+'</div><div id="results" class="grid discovery-grid">'+(filter.city?rowDates(r.dates,'datePreview'):'<p class="empty">'+(cities.size?'Choose a city to find dates.':'Currently no dates available.')+'</p>')+'</div><div id="more">'+(r.next?btn('more','More dates'):'')+'</div>';
 
  return html;
 }
@@ -37,10 +40,10 @@ export async function renderDatePreview({view,ctx,state,user,filter,call,current
    const profile=d.profile;
    ctx.date=d;
    if(!current())return "";
-   html='<h1>'+E(d.customDateType||d.dateType)+'</h1><div class="original-layout profile-layout"><section class="panel date-summary"><h2>Date details</h2>'+
-   '<p class="date-meta">'+icon('calendar')+E(fmt(d.startsAt,d.timeZone))+'</p><p class="date-meta approximate-area" title="Approximate area">'+icon('pin')+'Near '+E(d.area)+', '+E(d.city)+'</p><p>'+tag(d.whoPays)+tag('Open to '+d.openTo)+tag(d.prestige)+tag(Number.isInteger(d.applicationCount)?d.applicationCount+' applicant'+(d.applicationCount===1?'':'s'):'')+'</p><p>'+E(d.comment)+'</p><p class="fine">Exact venue is revealed after confirmation.</p></section><section class="panel host-summary"><h2>Hosted by <a href="'+E(pageHref('hostProfile',{dateId:d.dateId}))+'">'+E(profile.displayName)+(Number.isInteger(profile.age)?', '+E(profile.age):'')+'</a></h2>'+profileBadge(profile.profileVerified)+profileGallery(profile.photos,()=> 'data-date-photo="'+E(d.dateId)+'"','Host',profile.photoVerified)+'<p><a class="dl-btn-secondary" href="'+E(pageHref('hostProfile',{dateId:d.dateId}))+'">View host profile</a></p></section>'+
+   html='<h1>'+E(d.customDateType||d.dateType)+'</h1><div class="original-layout profile-layout"><section class="panel date-summary"><h2>Date details</h2>'+dateTypeLabel(d,E)+
+   '<p class="date-meta">'+icon('calendar')+E(fmt(d.startsAt,d.timeZone))+'</p><p class="date-meta approximate-area" title="Approximate area">'+icon('pin')+'Near '+E(d.area)+', '+E(d.city)+'</p><p>'+tag(d.whoPays)+openToLabel(d.openTo)+tag(d.prestige)+tag(Number.isInteger(d.applicationCount)?d.applicationCount+' applicant'+(d.applicationCount===1?'':'s'):'')+'</p><p>'+E(d.comment)+'</p><p class="fine">Exact venue is revealed after confirmation.</p>'+applicationSteps(d.status,d.state,false)+'</section><section class="panel host-summary"><h2>Hosted by <a href="'+E(pageHref('hostProfile',{dateId:d.dateId}))+'">'+E(profile.displayName)+(Number.isInteger(profile.age)?', '+E(profile.age):'')+'</a></h2>'+profileBadge(profile.profileVerified)+profileGallery(profile.photos,()=> 'data-date-photo="'+E(d.dateId)+'"','Host',profile.photoVerified)+'<p><a class="dl-btn-secondary" href="'+E(pageHref('hostProfile',{dateId:d.dateId}))+'">View host profile</a></p></section>'+
    (state.complete&&(!d.status||['invited','invite_declined'].includes(d.status))?actionForm('Apply','applyForDate'):(!state.complete?'<p>Complete your profile to apply.</p>':btn('dateDetail','See your application','data-id="'+E(d.dateId)+'"')))+
-   (d.status==='invited'?actionForm('Decline invitation','declineInvitation'):'')+btn('reportDate','Report listing')+'</div>';
+   (d.status==='invited'?actionForm('Decline invitation','declineInvitation'):'')+'</div>';
 
  return html;
 }

@@ -22,8 +22,8 @@ export function renderProfile({state,user,ui,ctx={}}){
  const p=state.draft||{}, saved=p.photos??[], editing=!state.complete||ctx.editProfile;
  const pick=(name,label,optional=false)=>profileSelect(E,name,label,p[name],optional);
  const age=form('age',inpt('birthYear','Birth year (private; age shown on your profile)',state.birthYear??'','type="number" required min="1900"')+(state.eligible?'':'<p>Choose a birth year to check eligibility. You must turn 19 or older this calendar year.</p>'),state.registered?'Update birth year':'Finish registration');
- const account=state.registered?'<section class="panel account-actions"><h2>Account &amp; safety</h2>'+btn('deletePreview','Review account deletion')+btn('out','Sign out')+'</section>':age;
- if(!state.eligible)return '<h1>Profile</h1><div class="original-layout">'+age+(state.registered?btn('deletePreview','Review account deletion'):'')+'</div>';
+ const account=state.registered?'<section class="panel account-actions"><h2>Account &amp; safety</h2>'+btn('deletePreview','Delete account')+btn('out','Sign out')+'</section>':age;
+ if(!state.eligible)return '<h1>Profile</h1><div class="original-layout">'+age+(state.registered?btn('deletePreview','Delete account'):'')+'</div>';
  if(!editing)return '<h1>My Profile</h1><div class="original-layout profile-layout"><section class="panel profile-showcase"><div class="profile-media">'+profileGallery(saved.map((_,i)=>i),()=> 'data-own-photo','Profile',state.photoVerified)+
   (state.photoVerificationAvailable&&saved.some((_,i)=>!state.photoVerified?.[i])?'<button type="button" data-verify-photo>Verify a photo</button>':'')+
   profileVideoMarkup(E,{owner:true})+'</div><div class="profile-info"><h2 class="profile-name">'+E(p.displayName)+'</h2>'+profileBadge(state.profileVerified)+profileRows({...p,age:state.age},E)+'<div class="actions">'+btn('editProfileView','Edit Profile')+'</div></div></section>'+account+'</div>';

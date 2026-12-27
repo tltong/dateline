@@ -1,8 +1,9 @@
+import {icon} from '../../../../utils/ui/icons.js';
 import {createPhotoViewer} from '../../../../utils/ui/photo_viewer/photo_viewer.js';
 const indexes=[0,1,2];
 const mediaTypes='image/jpeg,image/png,image/webp';
 const thumbs=(i,attrs)=>'<img alt="" data-profile-image '+attrs+' data-index="'+i+'">';
-export const profileBadge=on=>on?'<span class="tag" title="At least one profile photo matches a live selfie.">Profile verified</span>':'';
+export const profileBadge=on=>on?'<button type="button" class="tag profile-verified-badge" data-action="explainVerification" aria-haspopup="dialog">'+icon('verified')+'Profile verified</button>':'';
 const photoBadge=on=>on?'<span class="tag" data-photo-verified>Photo verified</span>':'';
 export function profileGallery(indexes,attrs=()=>'',title='Profile',verified=[]){
  const ordered=[...indexes].sort((a,b)=>Number(!!verified[b])-Number(!!verified[a]));
