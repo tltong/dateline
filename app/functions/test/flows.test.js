@@ -652,3 +652,46 @@ test('calendar age is derived at Malaysia year boundaries, without using private
  assert.equal(Accounts.calendarAge({birthYear:2015,status:'active'},T),null);
  assert.equal(Accounts.calendarAge({birthYear:1990,status:'deleted'},T),null);
 });
+
+test('date-first Discovery filters age and multiple prestige levels without broadening eligibility',async()=>{
+ const h=await setup(),a=await h.create('host',4,{prestige:'$'}),b=await h.create('host2',6,{prestige:'$$$'});
+ await h.user('host3',{gender:'Man'},1971);const c=await h.create('host3',8,{prestige:'$$'});
+ const rows=await h.browse('guest',{ageRange:'35-44',prestiges:['$','$$$']});
+ assert.deepEqual(rows.dates.map(x=>x.dateId),[a,b]);
+ assert.deepEqual((await h.browse('guest',{ageRange:'55+',prestiges:['$$']})).dates.map(x=>x.dateId),[c]);
+ assert.deepEqual((await h.browse('guest',{prestige:'$$$'})).dates.map(x=>x.dateId),[b]);
+ await assert.rejects(h.browse('guest',{ageRange:'18-999'}),{code:'invalid-argument'});
+ await assert.rejects(h.browse('guest',{prestiges:['$$$','bad']}),{code:'invalid-argument'});
+ await h.safety.blockUser('guest',{targetUid:'host',confirmed:true});
+ assert.deepEqual((await h.browse('guest',{ageRange:'35-44',prestiges:['$','$$$']})).dates.map(x=>x.dateId),[b]);
+});
+test('date cover is private, atomic on create/replace/remove, and editable only before start',async()=>{
+ const h=await setup(),sharp=require('sharp'),C=require('../features/dating/date_objects/application/date_cover');
+ const jpeg=async color=>({type:'image/jpeg',data:(await sharp({create:{width:80,height:60,channels:3,background:color}}).jpeg().withMetadata().toBuffer()).toString('base64')});
+ const first=await jpeg('#903041'),replacement=await jpeg('#d2a777');
+ const startsAt=T+4*H,localTime=new Date(startsAt+8*H).toISOString().slice(0,16);
+ const payload={requestId:'date-cover-create',date:{startsAt,localTime,timeZone:'Asia/Kuala_Lumpur',city:'KL',country:'MY',area:'Centre',placeId:'test',dateType:'Meal',whoPays:'Split',openTo:'Both',prestige:'$'},coverPhoto:first};
+ const {dateId}=await h.dates.createDate('host',payload);
+ const ops=C.feature({store:h.db,clock:h.clock,discovery:h.discovery});
+ const get=uid=>ops['dateCover.get'].run({dateId},{uid});
+ const update=(uid,photo)=>ops['dateCover.update'].run({dateId,photo},{uid});
+ assert.equal((await h.dates.createDate('host',payload)).dateId,dateId);
+ const [card]=(await h.browse()).dates;assert.equal(card.hasCoverPhoto,true);assert.equal(card.data,undefined);
+ const data=await get('guest');assert.equal(data.type,'image/jpeg');assert.equal((await sharp(Buffer.from(data.data,'base64')).metadata()).exif,undefined);
+ await assert.rejects(update('guest',replacement),{code:'not-found'});
+ await assert.rejects(update('host',{type:'image/jpeg',data:'bad'}),{code:'invalid-argument'});
+ assert.deepEqual(await get('guest'),data);
+ await h.run('applyForDate','guest',dateId);await h.run('acceptApplicant','host',dateId,{guestId:'guest'});
+ await assert.rejects(get('guest2'),{code:'not-found'});
+ await h.run('confirmDate','guest',dateId);assert.equal((await h.dates.getMyDate('host',{dateId})).photoEditable,true);
+ await update('host',replacement);assert.notEqual((await get('guest')).data,data.data);
+ await update('host',null);await assert.rejects(get('guest'),{code:'not-found'});
+ assert.equal((await h.dates.getMyDate('host',{dateId})).hasCoverPhoto,false);
+ await update('host',first);
+ h.at(startsAt);await assert.rejects(update('host',null),{code:'failed-precondition'});
+ assert.equal((await h.dates.getMyDate('host',{dateId})).photoEditable,false);
+ await h.safety.blockUser('guest',{targetUid:'host',confirmed:true});
+ await assert.rejects(get('guest'),{code:'not-found'});
+ await h.safety.deleteMyAccount('host',{confirmed:true},{authAt:h.clock()});
+ assert.equal(await h.db.get(C.coverPath(dateId)),null);
+});

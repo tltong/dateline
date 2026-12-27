@@ -28,5 +28,5 @@ function normalize(x,now){
  if(out.dateType!=='Other')out.customDateType='';
  return out;
 }
-function visible(d,dateId,host,status=null){return {dateId,startsAt:d.startsAt,timeZone:d.timeZone,country:d.country,city:d.city,area:publicArea(d),dateType:d.dateType,customDateType:publicArea(d)?d.customDateType:'',whoPays:d.whoPays,openTo:d.openTo,prestige:d.prestige,comment:publicArea(d)?d.comment:'',host,status,applicationCount:Math.max(0,Number.isInteger(d.applicationCount)?d.applicationCount:0)};}
+function visible(d,dateId,host,status=null){return {dateId,startsAt:d.startsAt,timeZone:d.timeZone,country:d.country,city:d.city,area:publicArea(d),dateType:d.dateType,customDateType:publicArea(d)?d.customDateType:'',whoPays:d.whoPays,openTo:d.openTo,prestige:d.prestige,comment:publicArea(d)?d.comment:'',host,status,hasCoverPhoto:d.hasCoverPhoto===true&&!d.hidden,applicationCount:Math.max(0,Number.isInteger(d.applicationCount)?d.applicationCount:0)};}
 module.exports={cutoff,TYPES,NEW_TYPES,PAYS,OPEN,PRESTIGE,terminal,isOpen,cityKey,canJoin,slotConflict,normalize,visible};

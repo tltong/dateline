@@ -1,11 +1,17 @@
 {
-  "mode": "verify",
+  "mode": "release",
   "functions": [
-    "getMyOnboarding",
-    "getMyPaymentStatus",
-    "stripeWebhook",
-    "advanceDateLifecycle",
+    "createDate",
+    "updateMyDate",
+    "getMyDate",
+    "getMyRelatedDate",
+    "listMyDates",
+    "listMyInteractions",
+    "listDiscoverableDates",
+    "getDiscoverableDate",
+    "getDiscoveryHostProfile",
+    "deleteMyAccount",
     "datelineApi"
   ],
-  "request": "Default to verification; a release requires an explicit request on main"
+  "request": "User approved date-first Discovery, optional date covers and age/prestige filters"
 }

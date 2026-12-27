@@ -6,6 +6,7 @@ const {blocked}=require('../../../safety/safety_module');
 const {publicArea}=require('../../date_objects/domain/location_privacy');
 const P=require('../../date_objects/date_objects_module');
 function hostCard(p,age){const b=badgeView(p.photos,p.verifiedPhotos),mainPhotoIndex=Math.max(0,b.photoVerified.indexOf(true));return {displayName:p.displayName,...(Number.isInteger(age)?{age}:{}),photo:!!p.photos?.[mainPhotoIndex],profileVerified:b.profileVerified,mainPhotoIndex,mainPhotoVerified:!!b.photoVerified[0],preferredPhotoVerified:!!b.photoVerified[mainPhotoIndex]};}
+const ageRanges={'18-24':[18,24],'25-34':[25,34],'35-44':[35,44],'45-54':[45,54],'55+':[55,Infinity]};
 function feature(store,clock){
  async function hostContext(u,uid,cache){
    if(cache?.has(uid))return cache.get(uid);
@@ -43,6 +44,8 @@ function feature(store,clock){
      need(Number.isSafeInteger(from)&&Number.isSafeInteger(to)&&to>=from&&to-from<=367*86400000,'invalid-argument','Invalid date range.');
      for(const [k,valid] of [['dateType',P.TYPES],['whoPays',P.PAYS],['openTo',P.OPEN],['prestige',P.PRESTIGE],['hostGender',['Man','Woman']]])
        if(x[k])need(valid.includes(x[k]),'invalid-argument','Invalid discovery filter.');
+     const ageRange=x.ageRange??'';need(ageRange===''||typeof ageRange==='string'&&Object.hasOwn(ageRanges,ageRange),'invalid-argument','Invalid age range.');
+     const prestiges=x.prestiges??(x.prestige?[x.prestige]:[]);need(Array.isArray(prestiges)&&prestiges.length<=3&&new Set(prestiges).size===prestiges.length&&prestiges.every(p=>P.PRESTIGE.includes(p)),'invalid-argument','Invalid prestige filter.');
      const {now,a,gender,windows,preference,country:profileCountry}=await discoveryContext(u,from,to);
      const country=profileCountry??str(x.country,2).toUpperCase();
      need(['MY','SG'].includes(country),'invalid-argument','Set your profile country.');
@@ -69,10 +72,11 @@ function feature(store,clock){
        // Perform independent visibility and relationship reads concurrently, but retain
        // deterministic ordered cursor consumption and the original 20-result limit.
        const checked=await Promise.all(rows.map(async row=>{
-         const d=row.data;if(['dateType','whoPays','openTo','prestige'].some(k=>x[k]&&x[k]!==d[k])||!await viewable(u,d,now,a,gender,windows,preference,cache))return null;
+         const d=row.data;if((['dateType','whoPays','openTo'].some(k=>x[k]&&x[k]!==d[k])||prestiges.length&&!prestiges.includes(d.prestige))||!await viewable(u,d,now,a,gender,windows,preference,cache))return null;
          const [p,h]=await Promise.all([store.get(P.pair(row.id,u)),hostContext(u,d.hostUid,cache)]);
          if(x.hostGender&&h.profile.gender!==x.hostGender)return null;
-         return P.visible(d,row.id,hostCard(h.profile,calendarAge(h.account,now)),p?.status??null);
+         const age=calendarAge(h.account,now);if(ageRange){const [lo,hi]=ageRanges[ageRange];if(!Number.isInteger(age)||age<lo||age>hi)return null;}
+         return P.visible(d,row.id,hostCard(h.profile,age),p?.status??null);
        }));
        let consumed=0;
        for(const [index,row] of rows.entries()){

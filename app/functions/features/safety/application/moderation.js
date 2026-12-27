@@ -119,6 +119,7 @@ function feature(store,life,authService,clock,eraseVideo=async()=>{}) {
      });
      await eraseVideo(oldVideo);
      await clearFavorites(store,u);
+     await require('../../dating/date_objects/date_objects_module').clearDateCovers(store,u);
      await invalidate(u,'account_deletion');
      await store.atomic(async t=>{
        const w=await t.get(wallet(u));
