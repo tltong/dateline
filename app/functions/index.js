@@ -7,7 +7,7 @@ const logger=require('firebase-functions/logger');
 const {AppError,need}=require('./shared/errors');
 const {createFirebaseServices}=require('./utils/firebase/firebase_module');
 const accounts=require('./features/accounts/onboarding/onboarding_module');
-const {store,media,videoMedia,auth}=createFirebaseServices(),clock=Date.now;
+const {store,media,videoMedia,auth,sendPush}=createFirebaseServices(),clock=Date.now;
 const life=require('./features/dating/date_lifecycle/date_lifecycle_module').feature(store,clock);
 const places=require('./features/dating/venues/venues_module').feature(store,clock);
 const shareModule=require('./features/safety/share_my_date/share_my_date_module');
@@ -41,6 +41,7 @@ const photoVerification=require('./features/accounts/photo_verification/photo_ve
       projectId:process.env.GCLOUD_PROJECT??process.env.GOOGLE_CLOUD_PROJECT
     })
 });
+const push=require('./features/notifications/notifications_module').push({store,clock,send:sendPush,enabled:()=>!demo()&&require('./features/notifications/config/push_release').enabled});
 const endpoints={
   ...photoVerification,
   ...require('./features/accounts/profile_management/profile_location').feature(store,createReverseGeocoder(),clock),
@@ -112,6 +113,8 @@ exports.advanceDateLifecycle=onSchedule({schedule:'every 1 minutes',region:'asia
  catch(e){logger.error('Profile video cleanup pass failed',{errorType:e?.name??'unknown'});}
  if(scheduled%15===0)try{await nativeSession.removeExpired();}
  catch(e){logger.error('Native session cleanup failed',{errorType:e?.name??'unknown'});}
+ try{await push.dispatch();}catch(e){logger.error('Native push dispatch failed',{errorType:e?.name??'unknown'});}
+ if(scheduled%15===0)try{await push.prune();}catch(e){logger.error('Native push cleanup failed',{errorType:e?.name??'unknown'});}
  return result;
 });
 
@@ -130,7 +133,7 @@ exports.provisioningSmoke=onCall({region:'asia-southeast1',maxInstances:1},r=>{
 // Future first-party operations use an explicit signed-in gateway. Existing
 // Firebase callable names and their authorization checks are unchanged.
 const datelineGateway=require('./features/platform/api_gateway/api_gateway_module').gateway(
-  uid=>store.get(accounts.accounts(uid)),{...shareModule.ownerOperations(shareDate),...profileVideo.operations,...connections,...nativeSession.operations,...require('./features/dating/date_objects/date_objects_module').coverOperations({store,clock,discovery})});
+  uid=>store.get(accounts.accounts(uid)),{...shareModule.ownerOperations(shareDate),...profileVideo.operations,...connections,...nativeSession.operations,...push.operations,...require('./features/dating/date_objects/date_objects_module').coverOperations({store,clock,discovery})});
 exports.datelineApi=onCall({region:'asia-southeast1',invoker:'public',maxInstances:4,timeoutSeconds:30},async request=>{
   try{return await datelineGateway(request);}
   catch(e){

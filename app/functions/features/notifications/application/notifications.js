@@ -2,14 +2,19 @@
 const {id,need}=require('../../../shared/errors');
 const {inbox}=require('../infrastructure/notifications_repository');
 const P=require('../../dating/date_objects/date_objects_module');
-async function emit(t,uid,key,type,dateId,at,extra={}){
+function createEmitter(enabled){return async function emit(t,uid,key,type,dateId,at,extra={}){
  if(!uid)return;
  const p=inbox(uid)+'/'+id(key);
- if(!(await t.get(p)))t.set(p,{type,dateId,at,readAt:null,...extra});
-}
+ if(!(await t.get(p))){
+   let ref=null;
+   if(enabled()){const candidate=require('node:crypto').randomUUID();if(await require('./push').enqueue(t,uid,key,type,dateId,at,candidate))ref=candidate;}
+   t.set(p,{type,dateId,at,readAt:null,...extra,...(ref?{pushRef:ref}:{})});
+ }
+};}
+const emit=createEmitter(()=>require('../config/push_release').enabled);
 function feature(store,clock){
  return {
-   listMyNotifications:u=>store.list(inbox(u),{order:[['at','desc'],['__name__','desc']],limit:75}),
+   listMyNotifications:async u=>(await store.list(inbox(u),{order:[['at','desc'],['__name__','desc']],limit:75})).map(({id,data:{pushRef,...data}})=>({id,data})),
    countUnreadNotifications:async u=>{
  const unread=await store.list(inbox(u),{where:[['readAt','==',null]],limit:101});
  const attention=new Set(unread.map(x=>x.data.dateId));
@@ -36,4 +41,4 @@ function feature(store,clock){
    }
  };
 }
-module.exports={emit,feature};
+module.exports={emit,feature,createEmitter};

@@ -64,8 +64,27 @@ function setNav(){
  const links=[['discover','Discovery','search'],['mine','Dates','calendar'],['wallet','Tokens','coin'],['profile','Profile','person'],['favorites','My Contacts','people']];
  const groups={discover:['discover','datePreview','hostProfile'],mine:['mine','newDate','editDate','dateDetail','guestProfile','applications','invites','chat','safetyDashboard','inbox'],wallet:['wallet'],profile:['profile','deleteConfirm'],favorites:['favorites','blockedContacts','favoriteProfile','blockConfirm']};
  nav.innerHTML=links.map(([a,b,i])=>a==='out'?btn(a,b):'<a data-page="'+E(a)+'" href="'+E(a==='discover'?savedDiscoveryHref():pageHref(a))+'"'+(groups[a]?.includes(view)?' aria-current="page"':'')+'>'+icon(i)+'<span>'+E(b)+'</span></a>').join('');
- if(state?.eligible)call('countUnreadNotifications').then(r=>{const x=nav.querySelector('[data-page="mine"]');if(x){x.querySelector('.nav-badge')?.remove();const count=r.attentionCount??r.count;if(count){const badge=document.createElement('span');badge.className='nav-badge';badge.textContent=count>100?'100+':count;badge.setAttribute('aria-label',count+' dates need attention');x.append(badge);}}}).catch(()=>{});
+ refreshDateBadge();
 }
+// Refresh the existing lightweight badge without replacing the page, form or
+// current conversation. The server remains authoritative; no event data enters JS.
+let badgeGeneration=0;
+function refreshDateBadge(){
+ const generation=++badgeGeneration,uid=user?.uid;
+ if(!uid||!state?.eligible)return;
+ call('countUnreadNotifications').then(r=>{
+   if(generation!==badgeGeneration||user?.uid!==uid)return;
+   const x=nav.querySelector('[data-page="mine"]');if(!x)return;
+   x.querySelector('.nav-badge')?.remove();
+   const count=r.attentionCount??r.count;
+   if(count){const badge=document.createElement('span');badge.className='nav-badge';badge.textContent=count>100?'100+':count;badge.setAttribute('aria-label',count+' dates need attention');x.append(badge);}
+ }).catch(()=>{});
+}
+let lastNativeRefresh=0;
+addEventListener('dateline:native-update',()=>{
+ if(!isNativeShell()||Date.now()-lastNativeRefresh<2000)return;
+ lastNativeRefresh=Date.now();refreshDateBadge();
+});
 function screen(v,x={}){
  const destination=pageHref(v,x);
  if(destination===location.pathname+location.search){ctx={...ctx,...x};return render();}
