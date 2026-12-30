@@ -1,11 +1,7 @@
 {
-  "mode": "verify",
+  "mode": "release",
   "functions": [
-    "getMyOnboarding",
-    "getMyPaymentStatus",
-    "stripeWebhook",
-    "advanceDateLifecycle",
-    "datelineApi"
+    "advanceDateLifecycle"
   ],
-  "request": "Default to verification; a release requires an explicit request on main"
+  "request": "Approved Android notifications: stage 1, bounded dispatcher and cleanup"
 }
