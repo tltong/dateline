@@ -1,7 +1,7 @@
 'use strict';
 const {need,id,str,optional}=require('../../../../shared/errors');
-const form=['displayName','gender','country','city'];
-const opts=['fullName','education','occupation','religion','datingPreference','aboutMe'];
+const form=['displayName','gender','country'];
+const opts=['city','fullName','education','occupation','religion','datingPreference','aboutMe'];
 const {accounts,drafts,profiles}=require('../infrastructure/onboarding_repository');
 const {verificationPath,currentBadges,badgeView}=require('../../photo_verification/verification_records');
 const supportedCountry=v=>v==='MY'||v==='SG';
@@ -23,6 +23,11 @@ function normalize(x={}) {
   y.photos=x.photos??[];
   need(Array.isArray(y.photos)&&y.photos.length<=3&&y.photos.every(v=>typeof v==='string'&&/^[a-f0-9-]{36}$/.test(v))&&new Set(y.photos).size===y.photos.length,'invalid-argument','Choose up to three distinct photos.');
   return y;
+}
+// City is no longer required or collected in the web profile form. Preserve the
+// legacy value for unchanged-country records; never retain a city from another country.
+function retainLegacyCity(fields,input,previous){
+  if(!Object.hasOwn(input,'city')&&fields.country===previous?.country)fields.city=previous.city??'';
 }
 const publicFields=({fullName,...p})=>p;
 const missing=x=>[...form.filter(k=>k==='country'?!supportedCountry(x.country):!x[k]),...(x.photos.length>=1?[]:['photo'])];
@@ -64,7 +69,7 @@ function feature(store,media,clock,verificationEnabled=()=>false) {
    saveProfileDraft:(u,{profile})=>store.atomic(async t=>{
      const a=requireEligible(await t.get(accounts(u)),clock());
      need(!a.complete,'failed-precondition','Use profile editing instead.');
-     const f=normalize(profile);if(profile.name!==undefined) f.fullName=(await t.get(drafts(u)))?.fullName??'';checkCountry(f);const v=await reconcile(t,u,f.photos);t.set(drafts(u),f);return view(u,a,f,v);
+     const f=normalize(profile),previous=await t.get(drafts(u));if(profile.name!==undefined) f.fullName=previous?.fullName??'';retainLegacyCity(f,profile,previous);checkCountry(f);const v=await reconcile(t,u,f.photos);t.set(drafts(u),f);return view(u,a,f,v);
    }),
    completeProfile:async (u)=>{
      const first=normalize(await store.get(drafts(u))??{});
@@ -84,7 +89,9 @@ function feature(store,media,clock,verificationEnabled=()=>false) {
      await verifyPhotos(u,f);
      return store.atomic(async t=>{
        const a=requireComplete(await t.get(accounts(u)),clock()),p=await t.get(profiles(u));
-       if(profile.name!==undefined) f.fullName=(await t.get(drafts(u)))?.fullName??'';
+       const previous=await t.get(drafts(u));
+       if(profile.name!==undefined) f.fullName=previous?.fullName??'';
+       retainLegacyCity(f,profile,previous??p);
        const v=await reconcile(t,u,f.photos);t.set(drafts(u),f);
        t.set(profiles(u),{...publicFields(f),...(p?.hidden?{hidden:true}:{}),...(v?{verifiedPhotos:v.verified}:{})});return view(u,a,f,v);
      });
