@@ -4,7 +4,7 @@ import {connectionCall,connectionContext,loadConnectionActions,renderConnections
 import {prepareProfilePhoto} from './features/accounts/profile_management/components/photo_upload.js';
 import {attachPhotoVerification} from './features/accounts/photo_verification/verification_ui.js';
 import {attachProfilePhotos,collectProfilePhotos,profileBadge} from './features/accounts/profile_management/components/photos.js';
-import {renderProfile,renderDeletion,handleProfileLocation} from './features/accounts/profile_management/profile_management_module.js';
+import {renderProfile,renderDeletion} from './features/accounts/profile_management/profile_management_module.js';
 import {renderNewDate,renderEditDate,renderMyDates,dateTypeLabel,openToLabel,dateCoverImage,coverCall,collectDateCover,loadDateCover,attachDateCoverEditor,attachHostAvatarViewer} from './features/dating/date_objects/date_objects_module.js';
 import {attachVenuePicker,handleVenuePick} from './features/dating/date_objects/components/venue_picker.js';
 import {renderDiscovery,renderDatePreview} from './features/dating/date_discovery/date_discovery_module.js';
@@ -293,7 +293,10 @@ async function submit(f){
  }
  if(f.id==='profile'){
    if(x.birthYear&&Number(x.birthYear)!==state.birthYear){await call('updateBirthYear',{birthYear:Number(x.birthYear)});await refresh();if(!state.eligible){ctx.editProfile=false;return render();}}
-   await saveProfileForm(x,state.complete);await refresh();ctx.editProfile=false;return render();
+   const previousCountry=state.draft?.country;
+   await saveProfileForm(x,state.complete);await refresh();
+   if(state.draft?.country!==previousCountry)try{sessionStorage.removeItem('dateline:discovery');}catch{}
+   ctx.editProfile=false;return render();
  }
  if(f.id==='filters'){
    const {from,to,prestiges,ageRanges,...rest}=x;filter={...rest,prestiges:new FormData(f).getAll('prestiges'),ageRanges:new FormData(f).getAll('ageRanges'),country:state.draft?.country||filter.country,fromDisplay:from,toDisplay:to};
@@ -334,7 +337,6 @@ document.addEventListener('click',async e=>{
   const dialog=document.createElement('dialog');dialog.className='verification-explanation';dialog.setAttribute('aria-label','Profile verified');dialog.innerHTML='<h2>Profile verified</h2><p>Profile verified means at least one profile photo matched a live selfie, giving you greater confidence that the person looks like their photo. It is not a full identity or safety check.</p><form method="dialog"><button class="primary">Got it</button></form>';document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();return;
  }
  if(!b.dataset.action&&!b.dataset.photoMessage&&!b.dataset.reportMessage)return;
- if(['locateProfile','useProfileLocation'].includes(b.dataset.action))return handleProfileLocation(b,call);
  try{
    rendering=true;b.disabled=true;
    if(b.dataset.photoMessage){

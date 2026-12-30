@@ -17,6 +17,7 @@ test('only the completed selected date reaches concluded, expired or cancelled d
  for(const status of ['completed','confirmed'])assert.match(applicationSteps(status,'completed',false),/aria-current="step"><span class="step-number">5<\/span>Date concluded/);
  assert.match(applicationSteps('completed','completed',true),/aria-current="step"><span class="step-number">5<\/span>Date concluded/);
  assert.match(applicationSteps('confirmed','confirmed',false),/aria-current="step"><span class="step-number">4<\/span>Date confirmed/);
+ for(const [status,state] of [['applied','applied'],['accepted','accepted'],['confirmed','confirmed'],['cancelled','cancelled'],['closed','completed']]){const steps=applicationSteps(status,state,false);assert.doesNotMatch(steps,/Date concluded/);assert.equal([...steps.matchAll(/<li /g)].length,4);}
  for(const status of ['cancelled','expired','closed'])assert.doesNotMatch(applicationSteps(status,'completed',false),/aria-current/);
 });
 test('new and existing date photo editors offer category photo reversal',async()=>{
@@ -34,7 +35,7 @@ test('shared video loading appears immediately and private clip conversion yield
  const ui=await read('features/accounts/profile_management/components/profile_video_ui.js');
  assert.match(ui,/dialog.showModal\(\);void loadClip\(\)/);assert.match(ui,/clipRevision\+\+/);
  const promo=await read('utils/ui/promo_video/promo_video.js');assert.match(promo,/createMediaLoading/);
- const css=await read('utils/ui/styles.css');assert.match(css,/media-loading-panel progress/);
+ const css=await read('utils/ui/styles.css');assert.match(css,/media-loading-panel progress/);assert.match(css,/profile-video-picker input\[type=file\]\{[^}]*max-width:100%/);assert.match(profileVideoMarkup(String,{owner:true,editing:true}),/class="profile-video-picker"/);
 });
 test('verification choices use saved photo thumbnails and short consent text',async()=>{
  const s=await read('features/accounts/photo_verification/verification_ui.js');

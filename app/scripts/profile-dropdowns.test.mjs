@@ -12,8 +12,9 @@ test('profile dropdowns match the original signup and latest country scope',()=>
  for(const [field,choices] of Object.entries({education:['PhD','Masters','Bachelors','Others'],religion:['Buddhist','Christian','Muslim','Hindu','Jewish','Non-religious','Others'],datingPreference:['Men','Women','Both']})){
   assert.deepEqual([...list(html,field).matchAll(/<option value="([^"]*)">/g)].map(m=>m[1]),['',...choices]);
  }
- for(const n of ['city','height','occupation'])assert.match(html,new RegExp('<input name="'+n+'"'));
+ for(const n of ['height','occupation'])assert.match(html,new RegExp('<input name="'+n+'"'));
  assert.match(html,/<textarea name="aboutMe"/);
+ assert.doesNotMatch(html,/name="city"|Use my location|Use suggested location/);
 });
 test('editing keeps legacy selections but asks users to replace unsupported countries',()=>{
  const html=profile({gender:'Other',country:'TH',education:'Diploma'});
@@ -21,22 +22,14 @@ test('editing keeps legacy selections but asks users to replace unsupported coun
  assert.match(list(html,'education'),/value="Diploma" selected>Diploma \(saved\)/);
  assert.doesNotMatch(list(html,'country'),/TH| selected/);
 });
-test('location suggestion needs an explicit choice and does not save the form',async()=>{
- const {handleProfileLocation}=await import('../public/features/accounts/profile_management/profile_management_module.js');
- const status={},apply={},button={},f={id:'profile',isConnected:true,elements:{country:{value:'SG'},city:{value:'Singapore'}},querySelector:s=>s.startsWith('#')?status:apply};
- button.closest=apply.closest=()=>f;
- const geolocation={getCurrentPosition:ok=>ok({coords:{latitude:3.139045,longitude:101.686854,accuracy:10}})};
- await handleProfileLocation(button,async(n,d)=>{
-  assert.equal(n,'suggestProfileLocation');
-  assert.deepEqual(d,{latitude:3.139,longitude:101.687});
-  return {status:'found',city:'Kuala Lumpur',country:'MY'};
- },geolocation);
- assert.equal(f.elements.country.value,'SG');
- assert.equal(apply.hidden,false);
- await handleProfileLocation(apply,()=>assert.fail('Apply must not make a network request'),geolocation);
- assert.equal(f.elements.country.value,'MY');
- assert.equal(f.elements.city.value,'Kuala Lumpur');
- assert.equal(apply.hidden,true);
- await handleProfileLocation(button,()=>assert.fail('Denied permission must not call the backend'),{getCurrentPosition:(_ok,fail)=>fail({code:1})});
- assert.match(status.textContent,/denied/);
+test('incomplete profile ends with Sign out only but registered members retain the account-deletion route',()=>{
+ const buttons=(action,label)=>'<button type="button" data-action="'+action+'">'+label+'</button>';
+ const template={...ui,btn:buttons,form:(id,body,label)=>'<form id="'+id+'">'+body+'<button>'+label+'</button></form>'};
+ const state={eligible:true,registered:true,complete:false,draft:{country:'MY'}};
+ const html=renderProfile({state,ui:template});
+ assert.doesNotMatch(html,/data-action="deletePreview"/);
+ assert.match(html,/href="[^"]*delete-account.html">Account deletion/);
+ assert.match(html,/<\/form>[\s\S]*<section class="profile-sign-out"[^>]*><button[^>]*data-action="out">Sign out<\/button><\/section><\/div>$/);
+ const show=renderProfile({state:{...state,complete:true},ui:template});
+ assert.match(show,/data-action="deletePreview">Delete account/);
 });

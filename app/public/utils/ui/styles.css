@@ -488,3 +488,21 @@ html[data-screen="login"] main{max-width:none;min-height:100dvh;padding:0;displa
  .application-steps .step-number{width:28px;height:28px}
 }
 .thread-actions form input:not([type=hidden]){width:100%;max-width:100%;min-width:0}
+
+/* Country-only onboarding, scoped discovery and four-stage upcoming dates. */
+.profile-layout [data-profile-video],.profile-video-picker{min-width:0;max-width:100%}
+.profile-video-picker input[type=file]{display:block;width:100%;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:.82rem;padding:.4rem}
+.profile-video-picker input::file-selector-button{max-width:100%;font:inherit;white-space:nowrap;color:var(--brand);border:1px solid var(--line);border-radius:8px;background:var(--wash);padding:.45rem .55rem;cursor:pointer}
+.profile-sign-out{margin-top:2rem;padding-top:1.25rem;border-top:1px solid var(--line);text-align:center}
+.profile-account-link{text-align:right;font-size:.82rem;margin:.25rem 0 .7rem}
+.discovery-scope{margin:0 0 1rem}
+.discovery-scope .discovery-country{font-size:1.05rem;margin:0 0 .3rem}
+.discovery-scope .fine{margin:0}
+.discovery-empty-country{display:flex;align-items:center;gap:1.15rem;max-width:100%;margin:1rem 0 1.4rem;padding:clamp(1.1rem,4vw,2rem);border:1px solid #d9bd94;border-radius:20px;background:linear-gradient(135deg,#fff8eb,#f6e5db 70%,#ead1cb);color:#54253a;box-shadow:0 8px 24px #54253a14}
+.discovery-empty-country h2{font-family:var(--dl-font-display);font-weight:500;color:#54253a;margin:.1rem 0}
+.discovery-empty-country p{margin:.4rem 0 1rem}
+.discovery-empty-icon{display:grid;place-items:center;flex:0 0 3.7rem;height:3.7rem;border-radius:50%;background:#74263e;color:#f7dfb8}
+.discovery-empty-icon svg{width:1.7rem;height:1.7rem}
+.discovery-empty-country .dl-btn-primary{display:inline-block;text-decoration:none}
+@media(min-width:651px){.application-steps:not(.application-steps--concluded){grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:480px){.discovery-empty-country{align-items:flex-start}.discovery-empty-icon{flex-basis:2.6rem;height:2.6rem}.discovery-empty-icon svg{width:1.25rem;height:1.25rem}}

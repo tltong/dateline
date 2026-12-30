@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/assets/css/dateline-theme.css">
   <link rel="stylesheet" href="/utils/ui/styles.css">
   <link rel="stylesheet" href="/utils/ui/promo_video/promo_video.css">
+  <link rel="stylesheet" href="/features/accounts/onboarding/pages/sign-in/signup-promotion.css">
   <link rel="icon" href="/assets/brand/app/favicon.ico">
   <link rel="apple-touch-icon" href="/assets/brand/app/app-icon-180.png">
 </head>
@@ -19,9 +20,15 @@
   </main>
   <template id="sign-in-form">
     <div class="sign-in-layout">
+      <div class="sign-in-hero-column">
       <section class="sign-in-hero" aria-label="Dateline introduction">
         <div class="hero-copy"><img class="hero-brand" src="/assets/brand/dateline-reverse.svg" alt="Dateline"><h2>Real dates.<br>Real times. <em>Real places.</em></h2><button type="button" class="promo-video-trigger" data-open-promo-video aria-haspopup="dialog"><span class="promo-play" aria-hidden="true"></span>See how Dateline works</button></div>
       </section>
+        <picture class="signup-promotion">
+          <source media="(max-width: 900px)" srcset="/assets/images/seven-for-two-signup-mobile.webp" width="1635" height="962">
+          <img src="/assets/images/seven-for-two-signup.webp" width="1880" height="836" alt="Seven for Two. Fine dining for two. Be one of our first 1,000 members for a chance to win. Sign up now to claim your spot. Terms apply.">
+        </picture>
+      </div>
       <section class="sign-in-card" aria-label="Dateline account">
         <img class="login-wordmark" src="/assets/brand/dateline-wordmark.svg" alt="Dateline">
         <form id="auth">

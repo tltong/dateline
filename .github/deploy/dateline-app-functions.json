@@ -1,10 +1,11 @@
 {
-  "mode": "release",
+  "mode": "verify",
   "functions": [
-    "saveProfileDraft",
-    "completeProfile",
-    "updateMyProfile",
-    "listDiscoverableDates"
+    "getMyOnboarding",
+    "getMyPaymentStatus",
+    "stripeWebhook",
+    "advanceDateLifecycle",
+    "datelineApi"
   ],
-  "request": "Deploy country-only profile onboarding and editing, and ten-item Discovery pages before publishing the web UI."
+  "request": "Default to verification; a release requires an explicit request on main"
 }
