@@ -181,6 +181,30 @@ test('onboarding and profile edits accept only Malaysia and Singapore',async()=>
  await assert.rejects(h.a.updateMyProfile('host',{profile:{...old,country:'TH'}}),{code:'invalid-argument'});
  assert.equal((await h.a.updateMyProfile('host',{profile:{...old,country:'SG'}})).draft.country,'SG');
 });
+test('country-only profiles can complete and create dates, and legacy city is retained only for the same country',async()=>{
+ const h=await setup();
+ await h.user('countryOnly',{},1990,false);
+ await assert.rejects(h.create('countryOnly'),{code:'failed-precondition'});
+ const profile={name:'Country only',gender:'Man',country:'MY',photos:[PHOTOS[0]]};
+ assert.equal((await h.a.saveProfileDraft('countryOnly',{profile})).draft.city,'');
+ assert.deepEqual(await h.a.completeProfile('countryOnly'),{complete:true,missing:[]});
+ assert.ok(await h.create('countryOnly'));
+ const old=(await h.a.getMyOnboarding('host')).draft;
+ assert.equal(old.city,'KL');
+ const {city,...withoutCity}=old;
+ assert.equal((await h.a.updateMyProfile('host',{profile:withoutCity})).draft.city,'KL');
+ const edited=await h.a.updateMyProfile('host',{profile:{...withoutCity,country:'SG'}});
+ assert.equal(edited.draft.country,'SG');assert.equal(edited.draft.city,'');
+ assert.equal((await h.discovery.listDiscoverableDates('host',{country:'MY',city:''})).cities.length,0);
+});
+test('Discovery returns ordered pages of ten without repeats or skipped results',async()=>{
+ const h=await setup(),expected=[];
+ for(let n=0;n<23;n++)expected.push(await h.create('host',4+n));
+ const first=await h.browse(),second=await h.browse('guest',{after:first.next}),third=await h.browse('guest',{after:second.next});
+ assert.equal(first.dates.length,10);assert.equal(second.dates.length,10);assert.equal(third.dates.length,3);
+ assert.deepEqual([...first.dates,...second.dates,...third.dates].map(d=>d.dateId),expected);
+ assert.equal(third.next,null);
+});
 test('host and guest can top up through matched sandbox sessions, then accept and confirm exactly once',async()=>{
  const h=await setup({withoutTokens:['host','guest']}),dateId=await h.create();
  const {feature}=require('../features/payments/token_wallet/application/stripe_test_checkout');

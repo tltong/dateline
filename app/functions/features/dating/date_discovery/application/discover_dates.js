@@ -6,6 +6,7 @@ const {blocked}=require('../../../safety/safety_module');
 const {publicArea}=require('../../date_objects/domain/location_privacy');
 const P=require('../../date_objects/date_objects_module');
 function hostCard(p,age){const b=badgeView(p.photos,p.verifiedPhotos),mainPhotoIndex=Math.max(0,b.photoVerified.indexOf(true));return {displayName:p.displayName,...(Number.isInteger(age)?{age}:{}),photo:!!p.photos?.[mainPhotoIndex],profileVerified:b.profileVerified,mainPhotoIndex,mainPhotoVerified:!!b.photoVerified[0],preferredPhotoVerified:!!b.photoVerified[mainPhotoIndex]};}
+const DISCOVERY_PAGE_SIZE=10;
 const ageRanges={'18-24':[18,24],'25-34':[25,34],'35-44':[35,44],'45-54':[45,54],'55+':[55,Infinity]};
 function feature(store,clock){
  async function hostContext(u,uid,cache){
@@ -67,11 +68,11 @@ function feature(store,clock){
        return {dates:[],cities:[...cities.values()].sort((a,b)=>a.localeCompare(b)),next:done?null:cursor};
      }
 
-     for(let page=0;page<8&&items.length<20&&!done;page++){
+     for(let page=0;page<8&&items.length<DISCOVERY_PAGE_SIZE&&!done;page++){
        const rows=await store.list('dates',{where:[['cityKey','==',P.cityKey(country,city)],['state','in',['active','applied']],['startsAt','>=',from],['startsAt','<=',to]],order:[['startsAt','asc'],['__name__','asc']],limit:35,...(cursor?{after:[cursor.at,cursor.id]}:{})});
        if(!rows.length){done=true;break;}
        // Perform independent visibility and relationship reads concurrently, but retain
-       // deterministic ordered cursor consumption and the original 20-result limit.
+       // deterministic ordered cursor consumption and the 10-result page limit.
        const checked=await Promise.all(rows.map(async row=>{
          const d=row.data;if((['dateType','whoPays','openTo'].some(k=>x[k]&&x[k]!==d[k])||prestiges.length&&!prestiges.includes(d.prestige))||!await viewable(u,d,now,a,gender,windows,preference,cache))return null;
          const [p,h]=await Promise.all([store.get(P.pair(row.id,u)),hostContext(u,d.hostUid,cache)]);
@@ -83,7 +84,7 @@ function feature(store,clock){
        for(const [index,row] of rows.entries()){
          cursor={id:row.id,at:row.data.startsAt};consumed++;
          if(checked[index])items.push(checked[index]);
-         if(items.length===20)break;
+         if(items.length===DISCOVERY_PAGE_SIZE)break;
        }
        if(rows.length<35&&consumed===rows.length)done=true;
      }
