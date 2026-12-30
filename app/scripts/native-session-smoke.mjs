@@ -48,7 +48,12 @@ try{
  assert.equal((await ref.get()).exists,true);
  assert.equal((await call('deleteMyAccount')).status,200);
  assert.equal((await ref.get()).exists,false);
- assert.equal((await issue(challenge(),first.idToken)).status,401);
+ const deletedRequest=await issue(challenge(),first.idToken);
+ // Firebase may reject the old token before the gateway, or the Dateline
+ // deletion tombstone rejects it before requesting an Auth user record.
+ assert.ok([401,403].includes(deletedRequest.status));
+ assert.ok(['UNAUTHENTICATED','PERMISSION_DENIED'].includes(deletedRequest.body.error.status));
+ assert.equal(deletedRequest.body.result,undefined);
  console.log('Native session gateway and Firebase emulator: same-UID token exchange, replay rejection, custom-provider rejection, disabled/deleted accounts, and deletion cleanup passed.');
 }finally{
  for(const u of [first,disabled])try{await adminAuth.deleteUser(u.localId);}catch{}
