@@ -11,7 +11,20 @@
       "**/.*",
       "**/node_modules/**"
     ],
+    "rewrites": [
+      {
+        "source": "/.well-known/assetlinks.json",
+        "destination": "/assets/android/assetlinks.json"
+      }
+    ],
     "headers": [
+      {
+        "source": "/.well-known/assetlinks.json",
+        "headers": [
+          {"key": "Content-Type", "value": "application/json"},
+          {"key": "Cache-Control", "value": "no-cache"}
+        ]
+      },
       {
         "source": "/**",
         "headers": [
