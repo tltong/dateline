@@ -57,6 +57,13 @@ const endpoints={
   acceptApplicant:life.acceptApplicant,declineAcceptance:life.declineAcceptance,confirmDate:life.confirmDate,
   async tickDemoDates(_u,_x,a){need(demo()&&a.admin,'permission-denied','Emulator admin only.');return life.advanceDue();}
 };
+const nativeSession=require('./features/platform/native_session/native_session_module').feature({
+  store,clock,getUser:auth.getUser,
+  signToken:demo()?({uid})=>auth.createCustomToken(uid):
+    require('./utils/firebase/custom_session_signer').createCustomSessionSigner({
+      signer:'dateline-native-session-signer@dateline-bb0ff.iam.gserviceaccount.com',project:process.env.GCLOUD_PROJECT??process.env.GOOGLE_CLOUD_PROJECT
+    })
+});
 if (!demo()) setGlobalOptions({serviceAccount:defineString('DATELINE_RUNTIME_ACCOUNT')});
 const placesKey=defineSecret('PLACES_API_KEY');
 const geocodingKey=defineSecret('GEOCODING_API_KEY');
@@ -103,6 +110,8 @@ exports.advanceDateLifecycle=onSchedule({schedule:'every 1 minutes',region:'asia
  catch(e){logger.error('Shared date cleanup failed',{errorType:e?.name??'unknown'});}
  if(scheduled%15===0)try{await profileVideo.cleanup();}
  catch(e){logger.error('Profile video cleanup pass failed',{errorType:e?.name??'unknown'});}
+ if(scheduled%15===0)try{await nativeSession.removeExpired();}
+ catch(e){logger.error('Native session cleanup failed',{errorType:e?.name??'unknown'});}
  return result;
 });
 
@@ -121,7 +130,7 @@ exports.provisioningSmoke=onCall({region:'asia-southeast1',maxInstances:1},r=>{
 // Future first-party operations use an explicit signed-in gateway. Existing
 // Firebase callable names and their authorization checks are unchanged.
 const datelineGateway=require('./features/platform/api_gateway/api_gateway_module').gateway(
-  uid=>store.get(accounts.accounts(uid)),{...shareModule.ownerOperations(shareDate),...profileVideo.operations,...connections,...require('./features/dating/date_objects/date_objects_module').coverOperations({store,clock,discovery})});
+  uid=>store.get(accounts.accounts(uid)),{...shareModule.ownerOperations(shareDate),...profileVideo.operations,...connections,...nativeSession.operations,...require('./features/dating/date_objects/date_objects_module').coverOperations({store,clock,discovery})});
 exports.datelineApi=onCall({region:'asia-southeast1',invoker:'public',maxInstances:4,timeoutSeconds:30},async request=>{
   try{return await datelineGateway(request);}
   catch(e){
