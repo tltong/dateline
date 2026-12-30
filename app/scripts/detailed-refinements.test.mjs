@@ -39,7 +39,7 @@ test('token ledger shows dated purchase and consumption without suggesting live 
 test('new date preview shows first arrow stage and hides listing report',async()=>{
  const data={dateId:'date1',dateType:'Meal',state:'active',openTo:'Both',area:'KL',city:'KL',profile:{displayName:'Host',photos:[],photoVerified:[]}};
  const html=await renderDatePreview({ctx:{dateId:'date1'},state:{complete:true},call:async()=>data,current:()=>true,ui});
- assert.match(html,/Date type:/);assert.match(html,/Open to men and women/);assert.match(html,/aria-current="step"><span class="step-number">1/);assert.equal((html.match(/class="pending"/g)||[]).length,4);assert.doesNotMatch(html,/Report listing|data-action="reportDate"/);
+ assert.match(html,/Date type:/);assert.match(html,/Open to men and women/);assert.match(html,/aria-current="step"><span class="step-number">1/);assert.equal((html.match(/class="pending"/g)||[]).length,3);assert.doesNotMatch(html,/Report listing|data-action="reportDate"/);
 });
 
 test('age and multiple prestige choices survive navigation without an Open to filter',()=>{

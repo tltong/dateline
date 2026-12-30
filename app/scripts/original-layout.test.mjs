@@ -25,10 +25,10 @@ test('Create Date puts time, location and dropdowns in the original order',()=>{
  selectedVenue({elements:els},{placeId:'venue2',country:'SG',city:''});assert.equal(els.city.readOnly,false);
 });
 test('My Profile and Edit Profile put photos first and keep private fields out of the view',()=>{
- const state={eligible:true,registered:true,complete:true,birthYear:1990,draft:{photos:['a','b','c'],displayName:'Public name',fullName:'Private name',city:'KL'}};
+ const state={eligible:true,registered:true,complete:true,birthYear:1990,draft:{photos:['a','b','c'],displayName:'Public name',fullName:'Private name',city:'KL',country:'MY'}};
  const viewed=renderProfile({state,user:{uid:'user'},ui});
- ordered(viewed,'profile-carousel','Public name','City','Edit Profile');
- assert.doesNotMatch(viewed,/Private name/);
+ ordered(viewed,'profile-carousel','Public name','Country','Edit Profile');
+ assert.doesNotMatch(viewed,/Private name|>City<|>KL</);
  const edited=renderProfile({state,user:{uid:'user'},ctx:{editProfile:true},ui});
  ordered(edited,'editor-photos','Gender','Name','About you','Location','Save profile');
  assert.equal([...edited.matchAll(/data-open-photo/g)].length,3);
@@ -98,4 +98,11 @@ test('the accepted guest sees the confirm action without venue or note',async()=
   ui:{...ui,fmt:()=>'',tag:()=>'',actionForm:label=>label}});
  ordered(html,'Application progress','Confirm for 1 token','The exact venue appears after you confirm.','Conversation');assert.doesNotMatch(html,/Bukit Bintang/);
  assert.doesNotMatch(html,/Location note:/);
+});
+
+test('direct Create Date requests from incomplete profiles render a link to Profile rather than a form',()=>{
+ const html=renderNewDate({state:{complete:false,draft:{country:'MY'}},ui});
+ assert.match(html,/Complete your profile before creating a date/);
+ assert.match(html,/href="[^"]*profile.html"/);
+ assert.doesNotMatch(html,/<form id="date"/);
 });

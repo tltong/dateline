@@ -23,16 +23,19 @@ export async function renderDiscovery({view,ctx,state,user,filter,call,current,u
      r.dates.push(...page.dates);r.next=page.next;ctx.pageCount++;
    }
    ctx.cursor=r.next;ctx.matching=r.dates;
+   const countryName=({MY:'Malaysia',SG:'Singapore'})[filter.country]??filter.country;
+   const countryHeading='<div class="discovery-scope"><p class="discovery-country">'+icon('pin')+'Dates in '+E(countryName)+'</p><p class="fine">To see dates in another country, open <a href="'+E(pageHref('profile'))+'">Profile</a>, choose Edit Profile, and change your country setting.</p></div>';
+   if(!cities.size)return '<h1>Discovery</h1>'+countryHeading+'<section class="discovery-empty-country"><span class="discovery-empty-icon" aria-hidden="true">'+icon('calendar')+'</span><div><h2>No dates here yet.</h2><p>Be the first to create one in '+E(countryName)+'.</p><a class="dl-btn-primary" href="'+E(pageHref(state.complete?'newDate':'profile'))+'">'+(state.complete?'Create a date':'Complete your profile')+'</a></div></section>'+promo;
    const choices=filter.prestiges??(filter.prestige?[filter.prestige]:[]);
    const prestige='<fieldset class="prestige-filter"><legend>Prestige</legend><div>'+PRE.map(level=>'<label><input type="checkbox" name="prestiges" value="'+E(level)+'"'+(choices.includes(level)?' checked':'')+'>'+E(level)+'</label>').join('')+'</div><small>All levels if none selected</small></fieldset>';
    const selectedAges=filter.ageRanges??(filter.ageRange?[filter.ageRange]:[]);
    const ages='<fieldset class="age-filter prestige-filter"><legend>Host age</legend><div>'+HOST_AGE_RANGES.map(range=>'<label><input type="checkbox" name="ageRanges" value="'+E(range)+'"'+(selectedAges.includes(range)?' checked':'')+'>'+E(range)+'</label>').join('')+'</div><small>Any age if none selected</small></fieldset>';
    const quickTypes=[['','All dates',''],['Meal','Meal','meal'],['Drinks','Drinks','drinks'],['Active','Active','active'],['Movie / Show','Movie / Show','movie'],['Other','Other','other']];
    const quick=cities.size?'<div class="quick-date-types" aria-label="Date type filter">'+quickTypes.map(([value,label,symbol])=>'<button type="button" data-action="quickDateType" data-type="'+E(value)+'" aria-pressed="'+((filter.dateType||'')===value)+'">'+icon(symbol)+E(label)+'</button>').join('')+'</div>':'';
-   html='<h1>Discovery</h1>'+quick+'<div class="discovery-filterbar"><p class="fine discovery-country">'+icon('pin')+E(({MY:'Malaysia',SG:'Singapore'})[filter.country]??filter.country)+'</p>'+form('filters',
-     (cities.size?select('city','City',[...cities].sort((a,b)=>a.localeCompare(b)),filter.city,true):'<label>City<select name="city" disabled><option>Currently no dates available</option></select></label>')+
+   html='<h1>Discovery</h1>'+countryHeading+quick+'<div class="discovery-filterbar">'+form('filters',
+     select('city','City',[...cities].sort((a,b)=>a.localeCompare(b)),filter.city,true)+
      '<details class="optional-filters"'+(['fromDisplay','toDisplay','dateType','whoPays','prestige','prestiges','hostGender','ageRange','ageRanges'].some(k=>Array.isArray(filter[k])?filter[k].length:filter[k])?' open':'')+'><summary>Filters</summary>'+fields('<details class="date-range"><summary>'+E(filter.fromDisplay||filter.toDisplay?[filter.fromDisplay||'Any start',filter.toDisplay||'Any end'].join(' – '):'Select date range')+'</summary><div class="range-fields">'+inpt('from','Start date',filter.fromDisplay||'','type="date"')+inpt('to','End date',filter.toDisplay||'','type="date"')+'</div></details>'+select('dateType','Date Type',T,filter.dateType)+select('whoPays','Who Pays',PAY,filter.whoPays)+prestige+ages+'<label>Host gender<select name="hostGender"><option value="">Any</option><option value="Man"'+(filter.hostGender==='Man'?' selected':'')+'>Male</option><option value="Woman"'+(filter.hostGender==='Woman'?' selected':'')+'>Female</option></select></label>')+'</details>',
-     'Apply filters')+'</div><div id="results" class="grid discovery-grid">'+(filter.city?rowDates(r.dates,'datePreview'):'<p class="empty">'+(cities.size?'Choose a city to find dates.':'Currently no dates available.')+'</p>')+'</div><div id="more">'+(r.next?btn('more','More dates'):'')+'</div>'+promo;
+     'Apply filters')+'</div><div id="results" class="grid discovery-grid">'+rowDates(r.dates,'datePreview')+'</div><div id="more">'+(r.next?btn('more','More dates'):'')+'</div>'+promo;
 
  return html;
 }

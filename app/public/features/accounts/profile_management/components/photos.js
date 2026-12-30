@@ -18,7 +18,7 @@ export function profileEditorPhotos(saved,verified=[],canVerify=false){
  '<input type="file" name="photo'+i+'" accept="'+mediaTypes+'"></label><button type="button" data-remove-photo'+(saved[i]?'':' hidden')+'>Remove</button>'+photoBadge(saved[i]&&verified[i])+(saved[i]&&canVerify&&!verified[i]?'<button type="button" data-verify-photo="'+i+'">Verify photo</button>':'')+'<label class="main-photo-choice"'+(saved[i]?'':' hidden')+'><input type="radio" name="mainPhoto" value="'+i+'"'+(i===0?' checked':'')+'> '+(i===0?'Main photo':'Make main photo')+'</label><input name="removePhoto'+i+'" type="hidden" value=""></div>').join('')+'</div></section>';
 }
 export function profileRows(p,E,labels={}){
- const rows=Object.entries({age:'Age this year',gender:'Gender',height:'Height',education:'Education',occupation:'Occupation',religion:'Religion',datingPreference:'Dating preference',country:'Country',city:'City',aboutMe:'About',...labels});
+ const rows=Object.entries({age:'Age this year',gender:'Gender',height:'Height',education:'Education',occupation:'Occupation',religion:'Religion',datingPreference:'Dating preference',country:'Country',aboutMe:'About',...labels});
  const display=(k,v)=>k==='height'?v+' cm':k==='country'?({MY:'Malaysia',SG:'Singapore'}[v]??v):k==='gender'?({Man:'Male',Woman:'Female'}[v]??v):v;
  return '<dl class="profile-details">'+rows.filter(([k])=>p[k]!==null&&p[k]!==undefined&&p[k]!=='').map(([k,label])=>'<div><dt>'+E(label)+'</dt><dd>'+E(display(k,p[k]))+'</dd></div>').join('')+'</dl>';
 }
