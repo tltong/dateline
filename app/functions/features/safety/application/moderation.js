@@ -115,6 +115,7 @@ function feature(store,life,authService,clock,eraseVideo=async()=>{}) {
        if(a.status!=='deleted')t.set(A.accounts(u),{...a,status:'deleting',updatedAt:clock()});
        t.del(A.profiles(u));t.del(A.drafts(u));t.del(verificationPath(u));
        t.del('profileVideoUploadLimits/'+id(u));
+       t.del(require('../../platform/native_session/native_session_module').ledgerPath(u));
        return detach(t,u,clock());
      });
      await eraseVideo(oldVideo);

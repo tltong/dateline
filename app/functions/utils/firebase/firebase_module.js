@@ -16,7 +16,7 @@ function createFirebaseServices(){
     store:firestoreStore(getFirestore(app),FieldPath),
     media:createMedia(bucket),
     videoMedia:createVideoMedia(bucket),
-    auth:{delete:uid=>getAuth(app).deleteUser(uid)}
+    auth:{delete:uid=>getAuth(app).deleteUser(uid),getUser:uid=>getAuth(app).getUser(uid),createCustomToken:uid=>getAuth(app).createCustomToken(uid)}
   };
 }
 module.exports={createFirebaseServices};

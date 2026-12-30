@@ -38,7 +38,7 @@ function buildGateway({getAccount,operations}){
     const payload=own(data,'payload')?data.payload:{};
     need(isRecord(payload),'invalid-argument','Expected an object payload.');
     const input=action.parse(payload);
-    const result=await action.run(input,Object.freeze({uid,admin}));
+    const result=await action.run(input,Object.freeze({uid,admin,authAt:Number(request.auth.token?.auth_time)*1000,signInProvider:request.auth.token?.firebase?.sign_in_provider}));
     return {version:VERSION,result:result??null};
   };
 }
