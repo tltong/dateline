@@ -34,7 +34,7 @@ try{
  assert.equal(transfer.challenge,c);assert.ok(transfer.expiresAt>Date.now()&&transfer.expiresAt<Date.now()+91000);
  const redeemed=await post(auth+':signInWithCustomToken?key=demo-key',{token:transfer.customToken,returnSecureToken:true});
  assert.equal(redeemed.status,200,redeemed.body.error?.message??'Token exchange failed');
- assert.equal(redeemed.body.localId,first.localId);
+ assert.equal((await adminAuth.verifyIdToken(redeemed.body.idToken)).uid,first.localId);
  assert.equal((await issue(challenge(),redeemed.body.idToken)).status,403);
  assert.equal((await issue(c,first.idToken)).status,400);
  await adminAuth.updateUser(disabled.localId,{disabled:true});
