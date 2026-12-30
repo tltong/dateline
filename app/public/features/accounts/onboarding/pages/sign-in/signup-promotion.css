@@ -1,0 +1,38 @@
+/* One responsive promotional image, following the introduction and preceding the form. */
+.sign-in-hero-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sign-in-hero-column .sign-in-hero {
+  flex: 1;
+  min-height: 320px;
+}
+.signup-promotion {
+  display: block;
+  flex: none;
+  width: 100%;
+  margin: 0;
+}
+.signup-promotion img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@media (max-width: 900px) {
+  .sign-in-hero-column .sign-in-hero {
+    flex: none;
+    min-height: 0;
+  }
+  .signup-promotion {
+    padding: 16px 7vw 0;
+    box-sizing: border-box;
+  }
+  .signup-promotion img {
+    border-radius: 14px;
+  }
+  .sign-in-layout .sign-in-card {
+    margin: 0 auto;
+    padding-top: 22px;
+  }
+}
