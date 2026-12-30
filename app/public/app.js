@@ -12,6 +12,7 @@ import {renderInteractions,renderDateDetails,renderGuestProfile} from './feature
 import {renderWallet,tokenWalletContext,safeCheckoutUrl} from './features/payments/token_wallet/token_wallet_module.js?v=dateline-ui-2';
 import {renderInbox} from './features/notifications/notifications_module.js';
 import {renderBlock,renderAdmin} from './features/safety/safety_module.js';
+import {isNativeShell,notifyNativeSignedOut} from './features/platform/native_session/native_session_module.js';
 import {createClient,useEmulators} from './utils/firebase/firebase-client.js';
 import {pageHref,readRoute,safeReturnPath} from './utils/navigation/routes.mjs';
 const root=document.querySelector('#page'),nav=document.querySelector('#nav'),status=document.querySelector('#status');
@@ -138,7 +139,7 @@ async function render(){
   if(!renderer){replace('discover');return;}
   const ui={E,form,fields,inpt,select,btn,tag,fmt,rowDates,actionForm,T,PAY,OPEN,PRE};
   if(view==='discover'&&!ctx.restoreDiscovery){const saved=savedDiscovery();if(saved?.url===location.href)ctx.restoreDiscovery=saved;}
-  const html=await renderer({view,ctx,state,user,filter,call,current,useEmulators,ui});
+  const html=await renderer({view,ctx,state,user,filter,call,current,useEmulators,nativeShell:isNativeShell(),ui});
   if(!current())return;
   show(html);
   if(view==='mine'){
@@ -203,7 +204,7 @@ async function click(b){
  const a=b.dataset.action;
  if(safetyModule?.safetyActions.has(a))return safetyModule.handleSafetyAction(a,b,{call,render,status,ui:{E,fmt,btn}});
  if(['discover','mine','applications','invites','wallet','profile','admin','inbox','newDate'].includes(a))return screen(a);
- if(a==='out'){signedOut=true;restoreDestination();try{sessionStorage.removeItem('dateline:discovery');}catch{}return client.out();}
+ if(a==='out'){signedOut=true;restoreDestination();try{sessionStorage.removeItem('dateline:discovery');}catch{}await client.out();notifyNativeSignedOut();return;}
  if(a==='togglePassword'){const input=b.closest('form').elements.password;const show=input.type==='password';input.type=show?'text':'password';b.textContent=show?'Hide':'Show';b.setAttribute('aria-label',show?'Hide password':'Show password');b.setAttribute('aria-pressed',String(show));return;}
  if(a==='retryProfileActions'){const node=b.closest('[data-profile-connections]');return loadConnectionActions(node,{call,ui:{E,btn},current:()=>node.isConnected});}
  if(a==='google')return client.google();
@@ -223,9 +224,10 @@ async function click(b){
  if(a==='guestProfile')return screen('guestProfile',{date:ctx.date,guestId:b.dataset.guest});
  if(a==='chat'||a==='selectThread')return screen('dateDetail',{date:ctx.date,guestId:b.dataset.guest});
  if(a==='older')return screen('dateDetail',{...ctx,guestId:b.dataset.guest||ctx.guestId,before:JSON.parse(b.dataset.cursor)});
- if(a==='seed'){await call('seedMyTestTokens',{requestId:rid()});return render();}
+ if(a==='seed'){if(isNativeShell())return;await call('seedMyTestTokens',{requestId:rid()});return render();}
  if(a==='refreshWallet')return render();
  if(a==='buyTestTokens'){
+   if(isNativeShell())return;
    if(!window.confirm('This is a test purchase. No real money will be charged. Continue?'))return;
    const r=await call('startTokenPurchase',{packId:b.dataset.pack,requestId:b.dataset.requestId??=rid(),
     ...(ctx.dateId?{dateId:ctx.dateId}:{}),...(ctx.guestId?{guestId:ctx.guestId}:{})});
@@ -261,7 +263,7 @@ async function click(b){
  }
  if(a==='confirmBlock'){await call('blockUser',{targetUid:ctx.targetUid,confirmed:true});return replace('blockedContacts');}
  if(a==='deletePreview')return screen('deleteConfirm');
- if(a==='confirmDelete'){await call('deleteMyAccount',{confirmed:true});signedOut=true;return client.out();}
+ if(a==='confirmDelete'){await call('deleteMyAccount',{confirmed:true});signedOut=true;try{await client.out();}finally{notifyNativeSignedOut();}return;}
  if(a==='moderate'){await call('moderateReport',{reportId:b.dataset.id,action:b.dataset.kind});return render();}
  if(a==='reportProfile'){
     const reason=prompt('Why are you reporting this?');
@@ -351,9 +353,10 @@ root.addEventListener('submit',async e=>{
  try{rendering=true;if(b)b.disabled=true;await submit(f);}catch(err){status.textContent=err.message;}finally{rendering=false;if(b)b.disabled=false;}
 });
 try{
- client=createClient();
+ client=createClient({nativeSession:isNativeShell()});
  client.observe(async u=>{
    user=u;state=null;admin=false;
+   if(!u&&notifyNativeSignedOut())return; // Firebase session lost or explicitly signed out: native clears its session too.
    if(u){
      try{
        await refresh();admin=(await u.getIdTokenResult()).claims.admin===true;
