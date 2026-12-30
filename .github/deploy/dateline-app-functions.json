@@ -1,11 +1,9 @@
 {
-  "mode": "verify",
+  "mode": "release",
   "functions": [
-    "getMyOnboarding",
-    "getMyPaymentStatus",
-    "stripeWebhook",
-    "advanceDateLifecycle",
-    "datelineApi"
+    "datelineApi",
+    "deleteMyAccount",
+    "advanceDateLifecycle"
   ],
-  "request": "Default to verification; a release requires an explicit request on main"
+  "request": "Approved Android native session handoff: existing three Dateline functions only, backend-first."
 }
