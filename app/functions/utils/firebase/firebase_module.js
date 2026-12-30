@@ -3,6 +3,7 @@ const {initializeApp}=require('firebase-admin/app');
 const {getFirestore,FieldPath}=require('firebase-admin/firestore');
 const {getStorage}=require('firebase-admin/storage');
 const {getAuth}=require('firebase-admin/auth');
+const {getMessaging}=require('firebase-admin/messaging');
 const {firestoreStore}=require('./firestore');
 const {createMedia}=require('./media');
 const {createVideoMedia}=require('../video/profile_video_media');
@@ -13,6 +14,7 @@ function createFirebaseServices(){
       (process.env.FUNCTIONS_EMULATOR==='true'?(process.env.GCLOUD_PROJECT||'demo-instadate2')+'.appspot.com':undefined)).file(path)
   };
   return {
+    sendPush:message=>getMessaging(app).send(message),
     store:firestoreStore(getFirestore(app),FieldPath),
     media:createMedia(bucket),
     videoMedia:createVideoMedia(bucket),

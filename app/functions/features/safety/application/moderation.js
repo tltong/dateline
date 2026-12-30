@@ -118,6 +118,7 @@ function feature(store,life,authService,clock,eraseVideo=async()=>{}) {
        t.del(require('../../platform/native_session/native_session_module').ledgerPath(u));
        return detach(t,u,clock());
      });
+     await require('../../notifications/notifications_module').clearPushDevices(store,u);
      await eraseVideo(oldVideo);
      await clearFavorites(store,u);
      await require('../../dating/date_objects/date_objects_module').clearDateCovers(store,u);
