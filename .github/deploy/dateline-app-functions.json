@@ -1,6 +1,9 @@
 {
-  "mode": "release",
+  "mode": "verify",
   "functions": [
+    "advanceDateLifecycle",
+    "datelineApi",
+    "listMyNotifications",
     "applyForDate",
     "inviteToDate",
     "declineInvitation",
@@ -13,5 +16,5 @@
     "deleteMyAccount",
     "postCompletedDateEntry"
   ],
-  "request": "Approved Android notifications: stage 3, existing event emitters"
+  "request": "Verify existing Android notification functions after staged release"
 }
