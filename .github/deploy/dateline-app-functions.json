@@ -1,8 +1,17 @@
 {
   "mode": "release",
   "functions": [
-    "datelineApi",
-    "listMyNotifications"
+    "applyForDate",
+    "inviteToDate",
+    "declineInvitation",
+    "acceptApplicant",
+    "declineAcceptance",
+    "confirmDate",
+    "cancelDate",
+    "blockUser",
+    "moderateReport",
+    "deleteMyAccount",
+    "postCompletedDateEntry"
   ],
-  "request": "Approved Android notifications: stage 2, authenticated registration and tap routing"
+  "request": "Approved Android notifications: stage 3, existing event emitters"
 }
