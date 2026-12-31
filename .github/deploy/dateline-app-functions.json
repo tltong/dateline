@@ -1,7 +1,8 @@
 {
   "mode": "release",
   "functions": [
-    "advanceDateLifecycle"
+    "datelineApi",
+    "listMyNotifications"
   ],
-  "request": "Approved Android notifications: stage 1, bounded dispatcher and cleanup"
+  "request": "Approved Android notifications: stage 2, authenticated registration and tap routing"
 }
