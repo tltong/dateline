@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.dasseviatechnologies.sevenfortwo",
+      "sha256_cert_fingerprints": [
+        "52:B7:2B:35:D2:06:FF:CC:EF:E5:58:C5:02:93:6B:E1:85:4C:91:72:6D:EE:79:B8:CE:AE:88:3E:F3:46:B7:2E"
+      ]
+    }
+  }
+]
