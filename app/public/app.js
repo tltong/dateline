@@ -221,7 +221,10 @@ function actionForm(title,action,guest=''){
 async function refresh(){state=await call('getMyOnboarding');}
 async function click(b){
  const a=b.dataset.action;
- if(safetyModule?.safetyActions.has(a))return safetyModule.handleSafetyAction(a,b,{call,render,status,ui:{E,fmt,btn}});
+ if(safetyModule?.safetyActions.has(a)){
+  const actionUser=user?.uid,actionVersion=version;
+  return safetyModule.handleSafetyAction(a,b,{call,render,status,ui:{E,fmt,btn},current:()=>!!actionUser&&user?.uid===actionUser&&version===actionVersion&&b.isConnected});
+ }
  if(['discover','mine','applications','invites','wallet','profile','admin','inbox','newDate'].includes(a))return screen(a);
  if(a==='out'){signedOut=true;restoreDestination();try{sessionStorage.removeItem('dateline:discovery');}catch{}await client.out();notifyNativeSignedOut();return;}
  if(a==='togglePassword'){const input=b.closest('form').elements.password;const show=input.type==='password';input.type=show?'text':'password';b.textContent=show?'Hide':'Show';b.setAttribute('aria-label',show?'Hide password':'Show password');b.setAttribute('aria-pressed',String(show));return;}
