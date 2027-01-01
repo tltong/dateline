@@ -1,3 +1,4 @@
+import {nativeLivenessAvailable,startNativeLiveness} from './native_liveness.js';
 const cameraUrl=new URL('../../../utils/camera/dist/liveness-camera.js',import.meta.url);
 const cameraStyle=new URL('../../../utils/camera/dist/liveness-camera.css',import.meta.url);
 const allowed=new Set(['image/jpeg','image/png','image/webp']);
@@ -79,11 +80,27 @@ export function attachPhotoVerification(root,{state,call,onVerified,load=loadCam
         run++;stopCamera();list.hidden=false;image.hidden=false;
         start.hidden=false;start.disabled=false;start.textContent='Agree & try again';status.textContent=message;
       };
-      if(!globalThis.isSecureContext||!navigator.mediaDevices?.getUserMedia){
+      const native=nativeLivenessAvailable();
+      if(!native&&(!globalThis.isSecureContext||!navigator.mediaDevices?.getUserMedia)){
         status.textContent='Camera verification is unavailable in this browser.';return;
       }
       start.disabled=true;list.hidden=true;image.hidden=true;status.textContent='Getting the camera ready…';
       try{
+        if(native){
+          start.hidden=true;status.textContent='Continue in the app’s camera…';
+          dispose=startNativeLiveness(item.id,result=>{
+            if(!current())return;
+            stopCamera();
+            if(result==='verified'){
+              // Refresh authoritative server state; native result alone does not set a badge.
+              status.textContent='Photo verified.';cancel.textContent='Done';
+              cancel.addEventListener('click',onVerified,{once:true});
+              dialog.addEventListener('cancel',onVerified,{once:true});
+            }else if(result==='cancelled'){close();}
+            else retry(result==='notVerified'?'We couldn’t verify this photo. You can try again or go back.':'The camera check couldn’t finish. Check camera permissions and try again.');
+          });
+          return;
+        }
         // Load the SDK before creating the short-lived AWS session.
         const sdk=await load();if(!current())return;
         const session=await call('startPhotoVerification',{photoId:item.id});if(!current())return;
