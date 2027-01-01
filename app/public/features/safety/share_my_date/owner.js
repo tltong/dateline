@@ -1,4 +1,4 @@
-import {currentPosition} from '../../../utils/location/geolocation.js';
+import {currentCheckInPosition} from './native_location.js';
 import {preparePhoto} from '../../../utils/photo/prepare_photo.js';
 import {dateTypeLabel} from '../../dating/date_objects/date_objects_module.js';
 import {pageHref} from '../../../utils/navigation/routes.mjs';
@@ -90,7 +90,7 @@ async function prepareEventPhoto(file){
  let str='';for(let i=0;i<bytes.length;i+=8192)str+=String.fromCharCode(...bytes.subarray(i,i+8192));
  return {type:'image/jpeg',data:btoa(str)};
 }
-export async function handleSafetyAction(action,button,{call,render,status,ui}){
+export async function handleSafetyAction(action,button,{call,render,status,ui,current=()=>true,position=currentCheckInPosition}){
  const dateId=button.dataset.id;
  if(action==='refreshSafetyDashboard')return render();
  if(action==='copySafetyLink'||action==='shareSafetyLink'){
@@ -111,13 +111,14 @@ export async function handleSafetyAction(action,button,{call,render,status,ui}){
  }
  const file=button.closest('[data-safety-actions]')?.querySelector('[data-safety-photo]')?.files?.[0];
  const photo=await prepareEventPhoto(file);
+ if(!current())return;
  if(action==='concludeSafetyDate'){
   if(!globalThis.confirm('Conclude this date? You won’t be able to check in again. New safety links stay active for seven days after conclusion. No GPS location is collected by this action.'))return;
   await shareOperation(call,'conclude',{dateId,...(photo?{photo}:{})});return render();
  }
  status.textContent='Getting your location…';
- let location;
- try{location=await currentPosition();}catch{throw new Error('Location unavailable. Allow GPS access and try again. No check-in was saved.');}
+ const location=await position();
+ if(!current())return;
  const area=button.closest('[data-safety-actions]');
  const requestId=area?.dataset.requestId||crypto.randomUUID();
  if(area)area.dataset.requestId=requestId;
